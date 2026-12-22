@@ -170,10 +170,9 @@
           <label>Item name<input name="name" maxlength="120" required></label>
           <label>Description (optional)<textarea name="description" rows="2" maxlength="1000"></textarea></label>
           <div class="field-grid">
-            <label>Platform<input name="platform" list="platforms" maxlength="40" required placeholder="Pick one or type your own" aria-describedby="platform-help"></label>
-            <p id="platform-help" class="fineprint">Choose a suggestion or type any platform that isn't listed. Older entries marked just "Facebook Marketplace" didn't record local or shipping; change them if you know.</p>
+            <label>Platform<input name="platform" list="platforms" maxlength="40" required placeholder="Pick one or type your own"></label>
             <label>Track in<select name="ledger"><option value="resale">Sales</option><option value="art">Paintings &amp; ornaments</option></select></label>
-            <label>Category<input name="category" list="category-options" maxlength="40" aria-describedby="sale-suggestion" required></label>
+            <label>Category<select name="category" aria-describedby="sale-suggestion" required></select></label>
             <label>Date sold<input name="sold_on" type="date" min="1900-01-01" max="9999-12-31" required></label>
             <label>Currency<select name="currency" id="sale-currency"></select></label>
             <label>Items in this sale<input name="quantity" type="number" step="1" min="1" max="9999" required></label>
@@ -217,7 +216,7 @@
           <label>Description (optional)<textarea name="description" rows="2" maxlength="1000"></textarea></label>
           <div class="field-grid">
             <label>Store or source<input name="source" maxlength="80" required></label>
-            <label>Category<input name="category" list="category-options" maxlength="40" aria-describedby="purchase-suggestion" required></label>
+            <label>Category<select name="category" aria-describedby="purchase-suggestion" required></select></label>
             <label>Purchase date<input name="bought_on" type="date" min="1900-01-01" max="9999-12-31" required></label>
             <label>Currency<select name="currency" id="purchase-currency"></select></label>
           </div>

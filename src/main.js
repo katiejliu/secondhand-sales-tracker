@@ -448,7 +448,7 @@ function startEntry(type, record, linked) {
   saleField('customer').value = editing?.customer ?? '';
   saleField('notes').value = editing?.notes ?? '';
   showArtFields();
-  saleField('category').value = editing?.category ?? linked?.category ?? '';
+  setCategory(saleForm, editing?.category ?? linked?.category ?? '');
   saleField('listing_url').value = editing?.listing_url ?? '';
   saleField('sold_on').value = sold;
   saleField('sold_on').required = Boolean(sold);
@@ -471,7 +471,7 @@ function startEntry(type, record, linked) {
   purchaseField('name').value = editingPurchase?.name ?? '';
   purchaseField('description').value = editingPurchase?.description ?? '';
   purchaseField('source').value = editingPurchase?.source ?? '';
-  purchaseField('category').value = editingPurchase?.category ?? '';
+  setCategory(purchaseForm, editingPurchase?.category ?? '');
   purchaseField('bought_on').value = editingPurchase ? editingPurchase.bought_on ?? '' : localDate();
   purchaseField('bought_on').required = !editingPurchase || Boolean(editingPurchase.bought_on);
   $('purchase-unknown-date').hidden = !editingPurchase || Boolean(editingPurchase.bought_on);
@@ -543,17 +543,24 @@ function showKeptCosts() {
     ? `This sale keeps ${money(total, editing.currency)} in previously recorded costs, which are still subtracted from the amount made.` : '';
 }
 
+// Current categories, plus an older or custom value already on the record so editing never silently changes it.
+function setCategory(form, value = '') {
+  const kept = value && !categories.includes(value) ? [[value, `${value} (older category)`]] : [];
+  selectOptions(form.elements.category, [['', 'Choose a category'], ...textOptions(categories), ...kept], value);
+  form.elements.category.value = value;
+}
+
 function refreshSuggestion(form) {
   const field = form.elements.category;
   const label = form === saleForm ? 'sale-suggestion' : 'purchase-suggestion';
   const reference = `${form.elements.namedItem('name').value} ${form.elements.description.value}`.trim();
   const suggestion = suggestCategory(reference);
   if (manualCategories.has(form)) {
-    announce(label, 'Keeping your chosen category. Clear it to use suggestions again.');
+    announce(label, 'Keeping your chosen category. Pick "Choose a category" to use suggestions again.');
   } else {
-    field.value = suggestion ?? '';
-    announce(label, suggestion ? `Suggested: ${suggestion}. Choose another category or type your own.` :
-      reference ? 'No clear category match. Choose a category or type your own.' : 'Enter an item name or description for a category suggestion.');
+    if (!field.value || categories.includes(field.value)) field.value = suggestion ?? '';
+    announce(label, suggestion ? `Suggested: ${suggestion}. Choose another category if needed.` :
+      reference ? 'No clear category match. Choose a category.' : 'Enter an item name or description for a category suggestion.');
   }
 }
 
@@ -996,7 +1003,7 @@ function wire() {
   for (const form of [saleForm, purchaseForm]) {
     form.elements.namedItem('name').oninput = () => refreshSuggestion(form);
     form.elements.description.oninput = () => refreshSuggestion(form);
-    form.elements.category.oninput = () => {
+    form.elements.category.onchange = () => {
       if (form.elements.category.value.trim()) manualCategories.add(form);
       else manualCategories.delete(form);
       refreshSuggestion(form);
