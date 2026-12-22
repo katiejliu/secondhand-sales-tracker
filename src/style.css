@@ -172,7 +172,9 @@ fieldset .fineprint { margin-top: .45rem; }
 .drill[open] { background: #f7f8f4; border-radius: 10px; padding-bottom: .5rem; }
 .drill-list { list-style: none; margin: .3rem .4rem; padding: 0; display: grid; gap: .25rem; font-size: .8rem; max-height: 22rem; overflow-y: auto; }
 .drill-list li { display: flex; justify-content: space-between; gap: .6rem; border-bottom: 1px solid var(--border); padding: .2rem 0; }
-.drill-list li span { overflow-wrap: anywhere; }
+.drill-list li { align-items: center; }
+.drill-list li span { overflow-wrap: anywhere; flex: 1; }
+.drill-list li button { padding: .15rem .6rem; font-size: .8rem; }
 .drill .button { margin: .2rem .4rem; }
 .drill > .fineprint { margin: .3rem .4rem 0; }
 .platforms { margin-bottom: 1rem; }

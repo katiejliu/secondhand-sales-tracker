@@ -95,19 +95,16 @@ function chartRow(label, amount, reference, currency) {
   return row;
 }
 
-function renderReport(id, values, currency, empty) {
-  const max = values.reduce((highest, [, value]) => Math.max(highest, Math.abs(value)), 0);
-  $(id).replaceChildren(...(values.length
-    ? values.map(([label, amount]) => chartRow(label, amount, max, currency))
-    : [node('p', empty, 'empty')]));
-}
-
 function drillList(rows, currency) {
   const list = node('ul', undefined, 'drill-list');
   for (const sale of rows.slice(0, 200)) {
     const item = node('li');
     item.append(node('span', `${sale.name} · ${sale.sold_on ? dateLabel(sale.sold_on) : yearSpan(sale)}`),
       node('strong', amountKnown(sale) ? money(earnings(sale), currency) : 'Amount unknown', earnings(sale) < 0 ? 'negative' : ''));
+    const edit = button('Edit', () => openSale(sale));
+    edit.classList.add('subtle');
+    edit.setAttribute('aria-label', `Edit ${sale.name}`);
+    item.append(edit);
     list.append(item);
   }
   if (rows.length > 200) list.append(node('li', `…and ${rows.length - 200} more. Use “Show in sales log” to see them all.`, 'fineprint'));
@@ -122,13 +119,13 @@ function drillDown(label, rows, currency, filterId, summaryContent) {
   details.addEventListener('toggle', () => {
     if (!details.open || details.dataset.filled) return;
     details.dataset.filled = 'yes';
-    const show = button('Show in sales log', () => {
+    const show = filterId && button('Show in sales log', () => {
       $(filterId).value = label;
       salePage = 0;
       renderSales();
       $('sales').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    details.append(node('p', `${rows.length} sale${rows.length === 1 ? '' : 's'}, newest first`, 'fineprint'), drillList(rows, currency), show);
+    details.append(node('p', `${rows.length} sale${rows.length === 1 ? '' : 's'}, newest first`, 'fineprint'), drillList(rows, currency), ...(show ? [show] : []));
   });
   return details;
 }
@@ -258,13 +255,15 @@ function renderSales() {
     return item;
   }) : [node('li', 'No clothing sales for these filters.')]));
 
-  const months = reports.length ? trend(reports, start, end).map(([month, value]) => {
-    const [year, part] = month.split('-');
+  const periodKey = (sale) => sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
+  const months = reports.length ? trend(reports, start, end) : [];
+  const trendMax = months.reduce((highest, [, value]) => Math.max(highest, Math.abs(value)), 0);
+  $('trend').replaceChildren(...(months.length ? months.map(([month, value]) => {
+    const [year, part] = month.split(/-(?=[^-]+$)/);
     const label = part === 'unknown' ? `${year} · date unknown`
       : new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(Number(year), Number(part) - 1, 1));
-    return [label, value];
-  }) : [];
-  renderReport('trend', months, currency, 'No sales to chart for these filters.');
+    return drillDown(label, reports.filter((sale) => periodKey(sale) === month), currency, null, chartRow(label, value, trendMax, currency));
+  }) : [node('p', 'No sales to chart for these filters.', 'empty')]));
 
   const summaries = new Map();
   for (const sale of reports) summaries.set(sale.category, (summaries.get(sale.category) ?? 0) + earnings(sale));
