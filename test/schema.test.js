@@ -31,8 +31,8 @@ test('database keeps records and photos private and prevents double-linking purc
 
     await as(a);
     const { rows: [{ id: purchase }] } = await db.query(`
-      insert into public.purchases (name, category, source, bought_on, currency, cost)
-      values ('Coat','Clothing','Thrift shop','2025-01-03','USD',800) returning id`);
+      insert into public.purchases (name, category, source, bought_on, purchase_year, currency, cost)
+      values ('Coat','Clothing','Thrift shop','2025-01-03',2025,'USD',800) returning id`);
     await as(b);
     await assert.rejects(() => addSale(purchase), { code: '23503' });
     await as(a);
@@ -49,6 +49,11 @@ test('database keeps records and photos private and prevents double-linking purc
       on conflict (owner_id, import_key) do nothing returning id`);
     assert.equal((await importSale()).rows.length, 1);
     assert.equal((await importSale()).rows.length, 0);
+    const yearOnly = () => db.query(`insert into public.purchases (name, category, source, purchase_year, currency, cost, needs_review, import_key)
+      values ('Scarf','Clothing','Market',2019,'USD',500,true,'map:0123456789abcdef:7') on conflict (owner_id, import_key) do nothing returning id`);
+    assert.equal((await yearOnly()).rows.length, 1);
+    assert.equal((await yearOnly()).rows.length, 0);
+    await assert.rejects(() => db.query("insert into public.purchases (name, category, source, bought_on, purchase_year, currency, cost) values ('x','x','x','2020-01-01',2021,'USD',1)"), { code: '23514' });
     await db.query("insert into public.workbook_archives (filename, checksum, contents) values ('Fictional.xlsx', repeat('a',64), 'AAAA')");
 
     await as(b);

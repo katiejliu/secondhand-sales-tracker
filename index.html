@@ -104,6 +104,7 @@
           <div class="review-controls" id="sales-review-controls" hidden>
             <label class="checkbox"><input type="checkbox" id="review-only"> Show only sales needing review</label>
             <label class="checkbox"><input type="checkbox" id="include-unreviewed"> Include unreviewed amounts in reports</label>
+            <button type="button" class="button subtle" id="review-sales">Mark shown as reviewed</button>
           </div>
           <div id="sales"></div>
         </section>
@@ -115,9 +116,24 @@
             </div>
             <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
             <div id="purchase-totals" class="purchase-totals"></div>
+            <div class="review-controls" id="purchase-review-controls" hidden>
+              <label class="checkbox"><input type="checkbox" id="purchase-review-only"> Show only purchases needing review</label>
+              <button type="button" class="button subtle" id="review-purchases">Mark shown as reviewed</button>
+            </div>
             <div id="purchases"></div>
           </section>
         </div>
+        <section class="panel data-tools" aria-labelledby="data-title">
+          <p class="eyebrow">YOUR DATA</p>
+          <h2 id="data-title">Backup and accounts</h2>
+          <p id="data-note" class="fineprint"></p>
+          <div class="row-actions">
+            <button type="button" class="button subtle" id="download-backup" hidden>Download a backup file</button>
+            <button type="button" class="button subtle" id="move-browser" hidden>Move this browser’s records into my account</button>
+            <label class="button subtle file-button" id="restore-label" hidden>Add records from a backup file<input type="file" id="restore-backup" accept=".json,application/json"></label>
+          </div>
+          <p id="data-status" class="notice" role="status" hidden></p>
+        </section>
         <footer id="footer"></footer>
       </div>
     </main>
@@ -191,6 +207,8 @@
           </div>
           <p id="purchase-suggestion" class="fineprint" aria-live="polite"></p>
           <label>Total paid<input name="cost" inputmode="decimal" maxlength="11" placeholder="0.00" required></label>
+          <p id="purchase-unknown-date" class="fineprint" hidden></p>
+          <label class="checkbox" id="purchase-review-label" hidden><input type="checkbox" name="needs_review"> Still needs review</label>
           <p id="purchase-link-note" class="fineprint" hidden></p>
           <div class="dialog-actions">
             <button id="delete-purchase" class="button danger" type="button" hidden>Delete purchase</button>
@@ -233,6 +251,33 @@
             <p class="fineprint">Sheet and row numbers match Excel. Raw values may include date serials, cached formula results, totals, and notes. Reviewed data is not automatically counted.</p>
             <label>Worksheet<select id="workbook-sheet"></select></label>
             <div id="review-rows"></div>
+            <section id="sheet-mapper" aria-labelledby="mapper-title">
+              <h3 id="mapper-title">Add rows from this sheet</h3>
+              <p class="fineprint">Tell the tracker which columns hold what. Rows that look like totals, have text or negative amounts, or have no year are skipped and listed. Every added row is marked <strong>Needs review</strong> and left out of reports until you review it.</p>
+              <div id="mapper-suggestions" class="suggestions"></div>
+              <div class="field-grid">
+                <label>Add as<select id="map-type"><option value="sale">Sales</option><option value="purchase">Purchases</option></select></label>
+                <label>Amount column<input id="map-amount" maxlength="3" autocapitalize="characters" placeholder="B"></label>
+                <label>Description column<input id="map-desc" maxlength="3" autocapitalize="characters" placeholder="A"></label>
+                <label><span id="map-platform-label">Platform for every row</span><input id="map-platform" maxlength="40" placeholder="Unspecified"></label>
+                <label id="map-platform-col-label">Platform column (optional)<input id="map-platform-col" maxlength="3" autocapitalize="characters"></label>
+                <label id="map-quantity-label">Quantity column (optional)<input id="map-quantity" maxlength="3" autocapitalize="characters"></label>
+                <label>Year for every row<input id="map-year" type="number" min="1900" max="2100" step="1"></label>
+                <label>Or a column with year headings<input id="map-year-col" maxlength="3" autocapitalize="characters"></label>
+                <label>Date or month column (optional)<input id="map-date-col" maxlength="3" autocapitalize="characters"></label>
+                <label>Category<input id="map-category" list="category-options" maxlength="40"></label>
+                <label>First row (optional)<input id="map-start" type="number" min="1" step="1"></label>
+                <label>Last row (optional)<input id="map-end" type="number" min="1" step="1"></label>
+                <label id="map-kind-label">Amounts are<select id="map-kind"><option value="payout">Payouts after fees</option><option value="gross">Gross before fees</option></select></label>
+                <label>Currency<select id="map-currency"></select></label>
+              </div>
+              <label class="checkbox"><input type="checkbox" id="map-skip-zero" checked> Skip rows with a zero amount</label>
+              <p id="map-preview" class="notice" role="status" hidden></p>
+              <div class="dialog-actions">
+                <button type="button" class="button subtle" id="map-check">Preview mapping</button>
+                <button type="button" class="button primary" id="map-save" disabled>Add previewed rows</button>
+              </div>
+            </section>
           </details>
           <fieldset>
             <legend>Count supported rows as sales</legend>

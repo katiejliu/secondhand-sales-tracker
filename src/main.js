@@ -3,6 +3,7 @@ import { categories, cents, costs, currencies, dateRange, earnings, filterSales,
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
+import { browserLedger } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const saleForm = $('sale-form');
@@ -71,6 +72,10 @@ const textOptions = (values) => values.map((value) => [value, value]);
 const purchaseFor = (id) => purchases.find((purchase) => purchase.id === id);
 const saleFor = (id) => sales.find((sale) => sale.purchase_id === id);
 const yearLabel = (record) => `${record.sale_year} · date unknown`;
+const purchaseDate = (row) => row.bought_on ? dateLabel(row.bought_on) : `${row.purchase_year} · date unknown`;
+let shownSales = [];
+let shownPurchases = [];
+let mapped = null;
 const dateLabel = (date) => {
   const [year, month, day] = date.split('-').map(Number);
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(year, month - 1, day));
@@ -196,6 +201,7 @@ function renderSales() {
   renderReport('categories', [...summaries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), currency,
     'Category earnings appear here as you log sales.');
 
+  shownSales = visible;
   showPage($('sales'), visible, salePage, (index) => { salePage = index; }, renderSales,
     sales.length ? 'No sales match these filters.' : 'No sales yet. Use Add entry to log your first sale.', (sale) => {
       const actions = [button('Edit', () => openSale(sale))];
@@ -227,13 +233,18 @@ function renderPurchases() {
   for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + row.cost);
   $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
-  const ordered = [...purchases].sort((a, b) => b.bought_on.localeCompare(a.bought_on) || a.name.localeCompare(b.name));
+  const purchaseReview = purchases.filter((row) => row.needs_review);
+  $('purchase-review-controls').hidden = !purchaseReview.length && !$('purchase-review-only').checked;
+  const ordered = ($('purchase-review-only').checked ? purchaseReview : [...purchases]).sort((a, b) =>
+    (b.purchase_year ?? 0) - (a.purchase_year ?? 0) || (b.bought_on ?? '').localeCompare(a.bought_on ?? '') || a.name.localeCompare(b.name));
+  shownPurchases = ordered;
   showPage($('purchases'), ordered, purchasePage, (index) => { purchasePage = index; }, renderPurchases,
     'No clothing purchases yet. Add one to start tracking your spending.', (purchase) => {
       const linked = saleFor(purchase.id);
       const actions = [button('Edit', () => openPurchase(purchase)),
         linked ? button('View sale', () => openSale(linked)) : button('Resell', () => openSale(null, purchase))];
-      const details = [purchase.source, purchase.category, dateLabel(purchase.bought_on), linked ? 'Resold' : 'Not linked'];
+      const details = [purchase.source, purchase.category, purchaseDate(purchase), linked ? 'Resold' : 'Not linked'];
+      if (purchase.needs_review) details.push('Needs review');
       return ledgerRow(purchase.name, details.join(' · '), money(purchase.cost, purchase.currency), actions);
     });
 }
@@ -286,6 +297,7 @@ function updateMode(next) {
   $('mode').textContent = store.demo ? 'Local demo' : store.local ? 'Private local' : 'Private sync';
   announce('status');
   render();
+  renderDataTools();
   if (user) void reload();
 }
 
@@ -348,7 +360,12 @@ function startEntry(type, record, linked) {
   purchaseField('description').value = editingPurchase?.description ?? '';
   purchaseField('source').value = editingPurchase?.source ?? '';
   purchaseField('category').value = editingPurchase?.category ?? '';
-  purchaseField('bought_on').value = editingPurchase?.bought_on ?? localDate();
+  purchaseField('bought_on').value = editingPurchase ? editingPurchase.bought_on ?? '' : localDate();
+  purchaseField('bought_on').required = !editingPurchase || Boolean(editingPurchase.bought_on);
+  $('purchase-unknown-date').hidden = !editingPurchase || Boolean(editingPurchase.bought_on);
+  $('purchase-unknown-date').textContent = editingPurchase ? `This import is year-only (${editingPurchase.purchase_year}). You can add the actual purchase date.` : '';
+  purchaseField('needs_review').checked = Boolean(editingPurchase?.needs_review);
+  $('purchase-review-label').hidden = !editingPurchase?.needs_review;
   purchaseField('currency').value = currency;
   purchaseField('cost').value = editingPurchase ? (editingPurchase.cost / 100).toFixed(2) : '';
   const alreadyLinked = editingPurchase && saleFor(editingPurchase.id);
@@ -416,7 +433,7 @@ function refreshLinks(selected = $('link-purchase').value) {
   const choices = purchases.filter((purchase) => purchase.currency === saleField('currency').value &&
     (!saleFor(purchase.id) || saleFor(purchase.id)?.id === editing?.id));
   selectOptions($('link-purchase'), [['', 'No linked purchase'], ...choices.map((purchase) =>
-    [purchase.id, `${purchase.name} · ${dateLabel(purchase.bought_on)} · ${money(purchase.cost, purchase.currency)}`])], selected);
+    [purchase.id, `${purchase.name} · ${purchaseDate(purchase)} · ${money(purchase.cost, purchase.currency)}`])], selected);
   const linked = purchaseFor($('link-purchase').value);
   saleField('item_cost').disabled = Boolean(linked);
   $('link-help').textContent = linked
@@ -630,9 +647,174 @@ async function previewWorkbook(file) {
     ]), '0');
     reviewPage = 0;
     renderReview();
+    void refreshMapper();
     reportImport();
   } catch (error) {
     if (task === importTask) announce('import-summary', `Could not read the workbook. ${error.message}`, true);
+  }
+}
+
+const mapperFields = ['map-type', 'map-amount', 'map-desc', 'map-platform', 'map-platform-col', 'map-quantity', 'map-year',
+  'map-year-col', 'map-date-col', 'map-category', 'map-start', 'map-end', 'map-kind', 'map-currency', 'map-skip-zero'];
+const letters = (id) => $(id).value.trim().toUpperCase();
+const wholeNumber = (id) => $(id).value === '' ? null : Number($(id).value);
+
+function currentSheet() {
+  return workbook?.kind === 'xlsx' ? workbook.sheets[Number($('workbook-sheet').value)] : null;
+}
+
+function resetMapping() {
+  mapped = null;
+  $('map-save').disabled = true;
+  announce('map-preview');
+}
+
+function mapperType() {
+  const purchase = $('map-type').value === 'purchase';
+  $('map-platform-label').textContent = purchase ? 'Store or source for every row' : 'Platform for every row';
+  $('map-platform-col-label').hidden = purchase;
+  $('map-quantity-label').hidden = purchase;
+  $('map-kind-label').hidden = purchase;
+  resetMapping();
+}
+
+async function refreshMapper() {
+  resetMapping();
+  const sheet = currentSheet();
+  $('sheet-mapper').hidden = !sheet;
+  if (!sheet) return;
+  const { suggestMappings } = await import('./mapping.js');
+  const suggestions = suggestMappings(sheet);
+  const apply = (item) => {
+    $('map-amount').value = item.amount;
+    $('map-desc').value = item.desc;
+    $('map-year').value = item.year ?? '';
+    $('map-year-col').value = item.yearCol;
+    resetMapping();
+    $('map-amount').focus();
+  };
+  $('mapper-suggestions').replaceChildren(...(suggestions.length
+    ? [node('span', 'Columns this sheet totals itself:', 'fineprint'), ...suggestions.map((item) =>
+      button(`${item.desc ? `${item.desc} + ` : ''}${item.amount}${item.sheetTotal != null ? ` (sheet total ${money(item.sheetTotal, $('map-currency').value)})` : ''}`, () => apply(item)))]
+    : [node('span', 'No column totals found. Enter the columns yourself.', 'fineprint')]));
+  for (const id of mapperFields) if (!['map-type', 'map-kind', 'map-currency', 'map-skip-zero'].includes(id)) $(id).value = '';
+  if (suggestions[0]) apply(suggestions[0]);
+}
+
+async function previewMapping() {
+  resetMapping();
+  const sheet = currentSheet();
+  if (!sheet) return;
+  try {
+    const { mapSheet, suggestMappings } = await import('./mapping.js');
+    const mapping = {
+      sheet: sheet.name, type: $('map-type').value, amount: letters('map-amount'), desc: letters('map-desc'),
+      platform: $('map-platform').value.trim(), platformCol: letters('map-platform-col'), quantityCol: letters('map-quantity'),
+      year: wholeNumber('map-year'), yearCol: letters('map-year-col'), dateCol: letters('map-date-col'),
+      category: $('map-category').value.trim(), startRow: wholeNumber('map-start'), endRow: wholeNumber('map-end'),
+      amountKind: $('map-kind').value, skipZero: $('map-skip-zero').checked
+    };
+    const result = mapSheet(workbook, mapping);
+    const currency = $('map-currency').value;
+    const total = suggestMappings(sheet).find((item) => item.amount === mapping.amount)?.sheetTotal;
+    const reasons = new Map();
+    for (const item of result.skipped) reasons.set(item.reason, [...(reasons.get(item.reason) ?? []), item.row]);
+    const skipped = [...reasons].map(([reason, rows]) => `${reason}: rows ${rows.slice(0, 12).join(', ')}${rows.length > 12 ? ` and ${rows.length - 12} more` : ''}`);
+    const check = total == null ? 'This column has no sheet total to compare against.'
+      : total === result.mappedTotal ? `Matches the sheet’s own total of ${money(total, currency)}.`
+        : `The sheet’s own total for this column is ${money(total, currency)}; the difference is ${money(total - result.mappedTotal, currency)} from skipped rows or rows outside the range.`;
+    mapped = { ...result, mapping, currency };
+    announce('map-preview', `${result.records.length} ${mapping.type === 'sale' ? 'sales' : 'purchases'} totaling ${money(result.mappedTotal, currency)}. ${check} ${result.skipped.length ? `Skipped ${result.skipped.length}: ${skipped.join('; ')}.` : 'No rows skipped.'}`);
+    $('map-save').disabled = !result.records.length;
+  } catch (error) {
+    announce('map-preview', error.message, true);
+  }
+}
+
+async function saveMapping() {
+  if (!mapped?.records.length || working) return;
+  const { records, mapping, currency } = mapped;
+  const rows = records.map((row) => ({ ...row, currency }));
+  working = true;
+  $('map-save').disabled = true;
+  try {
+    const added = mapping.type === 'purchase' ? (await store.importPurchases(rows)).added : await store.import(rows);
+    mapped = null;
+    await reload();
+    if (mapping.type === 'sale') {
+      $('period').value = 'all';
+      $('currency-filter').value = currency;
+      renderSales();
+    }
+    announce('map-preview', `Added ${added} ${mapping.type === 'sale' ? 'sales' : 'purchases'} from ${mapping.sheet}, marked Needs review. ${rows.length - added} already added earlier were skipped.`);
+  } catch (error) {
+    announce('map-preview', error.message, true);
+    $('map-save').disabled = false;
+  } finally {
+    working = false;
+  }
+}
+
+async function markShownReviewed(kind) {
+  const ids = (kind === 'sale' ? shownSales : shownPurchases).filter((row) => row.needs_review).map((row) => row.id);
+  if (!ids.length || working) return;
+  working = true;
+  try {
+    await store.markReviewed(kind, ids);
+    await reload(`Marked ${ids.length} ${kind === 'sale' ? 'sales' : 'purchases'} as reviewed.`);
+  } catch (error) {
+    announce('status', error.message, true);
+  } finally {
+    working = false;
+  }
+}
+
+function localSummary() {
+  try {
+    const keys = ['secondhand-private-local-sales-v1', 'secondhand-private-local-purchases-v1', 'secondhand-private-local-workbooks-v1'];
+    const [salesCount, purchaseCount, archiveCount] = keys.map((key) => JSON.parse(localStorage.getItem(key) ?? '[]').length);
+    return { salesCount, purchaseCount, archiveCount, total: salesCount + purchaseCount + archiveCount };
+  } catch {
+    return { total: 0 };
+  }
+}
+
+function renderDataTools() {
+  const local = localSummary();
+  $('download-backup').hidden = !store.local || store.demo;
+  $('move-browser').hidden = store.local || !local.total;
+  $('restore-label').hidden = store.demo;
+  $('data-note').textContent = store.demo
+    ? 'This is fictional demo data. Nothing here is saved to an account.'
+    : store.local
+      ? 'Your records are stored only in this browser on this device. Download a backup regularly. When accounts are set up, sign in on this same site and move these records into your account.'
+      : local.total
+        ? `This browser also has ${local.salesCount} sales, ${local.purchaseCount} purchases and ${local.archiveCount} workbook archives saved before you signed in. Moving them copies them into your account; anything already moved is skipped, so it’s safe to repeat.`
+        : 'Your records are saved to your account and sync across devices. To bring in records from another device, download a backup file there and add it here.';
+}
+
+async function runMigration(data) {
+  const { migrate, summarizeBackup } = await import('./migrate.js');
+  const counts = summarizeBackup(data);
+  announce('data-status', `Moving ${counts.sales} sales, ${counts.purchases} purchases and ${counts.archives} archives…`);
+  const result = await migrate(store, data);
+  await reload();
+  announce('data-status', `Added ${result.salesAdded} sales, ${result.purchasesAdded} purchases and ${result.archivesAdded} archives. Skipped ${result.salesSkipped + result.purchasesSkipped + result.archivesSkipped} that were already there. Your original copy was not deleted.`);
+}
+
+async function dataAction(action) {
+  if (working) return;
+  working = true;
+  const controls = [...document.querySelectorAll('.data-tools button, .data-tools input')];
+  for (const control of controls) control.disabled = true;
+  try {
+    await action();
+  } catch (error) {
+    announce('data-status', error.message, true);
+  } finally {
+    for (const control of controls) control.disabled = false;
+    working = false;
+    renderDataTools();
   }
 }
 
@@ -815,8 +997,9 @@ function wire() {
       const record = {
         name: clean(values.get('name'), 'an item name'), source: clean(values.get('source'), 'a store or source'),
         description: values.get('description').trim() || null,
-        category: clean(values.get('category'), 'a category'), bought_on: values.get('bought_on'),
-        currency: purchaseField('currency').value, cost: cents(values.get('cost'))
+        category: clean(values.get('category'), 'a category'), bought_on: values.get('bought_on') || null,
+        purchase_year: values.get('bought_on') ? Number(values.get('bought_on').slice(0, 4)) : editingPurchase.purchase_year,
+        currency: purchaseField('currency').value, cost: cents(values.get('cost')), needs_review: values.has('needs_review')
       };
       void mutate(() => store.savePurchase(editingPurchase?.id, record), 'Purchase saved.', entry, 'sale-message');
     } catch (error) {
@@ -866,7 +1049,40 @@ function wire() {
       announce('import-summary', `Could not download the template. ${error.message}`, true);
     }
   };
-  $('workbook-sheet').onchange = () => { reviewPage = 0; renderReview(); };
+  $('workbook-sheet').onchange = () => { reviewPage = 0; renderReview(); void refreshMapper(); };
+  selectOptions($('map-currency'), textOptions(currencies));
+  for (const id of mapperFields) $(id).addEventListener('input', resetMapping);
+  $('map-type').onchange = mapperType;
+  $('sheet-mapper').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches('input')) {
+      event.preventDefault();
+      void previewMapping();
+    }
+  });
+  $('map-check').onclick = previewMapping;
+  $('map-save').onclick = saveMapping;
+  $('review-sales').onclick = () => markShownReviewed('sale');
+  $('review-purchases').onclick = () => markShownReviewed('purchase');
+  $('purchase-review-only').onchange = () => { purchasePage = 0; renderPurchases(); };
+  $('download-backup').onclick = () => dataAction(async () => {
+    const backup = await store.exportBackup();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+    const link = node('a');
+    link.href = url;
+    link.download = `secondhand-backup-${localDate()}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    announce('data-status', 'Backup downloaded. It contains your records and photos; keep it somewhere private.');
+  });
+  $('move-browser').onclick = () => dataAction(async () => runMigration(await browserLedger().exportBackup()));
+  $('restore-backup').onchange = (event) => dataAction(async () => {
+    const [file] = event.currentTarget.files;
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) throw new Error('Backup files over 50 MB are not supported.');
+    const { readBackup } = await import('./migrate.js');
+    await runMigration(readBackup(await file.text()));
+  });
   $('save-archive').onclick = () => {
     if (!workbookFile || store.demo || workbook?.kind !== 'xlsx') return;
     const file = workbookFile;

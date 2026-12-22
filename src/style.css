@@ -154,3 +154,9 @@ fieldset .fineprint { margin-top: .45rem; }
   .field-grid { grid-template-columns: minmax(0, 1fr); }
   .chart-key { white-space: normal; flex-shrink: 1; }
 }
+.suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .5rem 0; }
+#sheet-mapper { border-top: 1px solid var(--border); margin-top: .8rem; padding-top: .8rem; display: grid; gap: .6rem; }
+#mapper-title { font-size: 1rem; margin: 0; }
+.data-tools { margin-bottom: 1rem; display: grid; gap: .55rem; }
+.file-button { position: relative; overflow: hidden; }
+.file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

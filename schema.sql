@@ -7,10 +7,15 @@ create table if not exists public.purchases (
   source text not null check (char_length(btrim(source)) between 1 and 80),
   description text check (char_length(description) <= 1000),
   category text not null check (char_length(btrim(category)) between 1 and 40),
-  bought_on date not null check (bought_on between date '1900-01-01' and date '9999-12-31'),
+  bought_on date check (bought_on between date '1900-01-01' and date '9999-12-31'),
+  purchase_year integer not null check (purchase_year between 1900 and 9999),
   currency text not null check (currency in ('USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD')),
   cost integer not null check (cost between 0 and 999999999),
-  unique (owner_id, id, currency)
+  needs_review boolean not null default false,
+  import_key text check (import_key ~ '^(map:[a-f0-9]{16}:[0-9]{1,6}|local:[A-Za-z0-9-]{1,64})$'),
+  unique (owner_id, id, currency),
+  unique (owner_id, import_key),
+  check (bought_on is null or extract(year from bought_on) = purchase_year)
 );
 
 create table if not exists public.sales (
@@ -25,7 +30,7 @@ create table if not exists public.sales (
   sale_year integer not null check (sale_year between 1900 and 9999),
   quantity integer check (quantity between 1 and 9999),
   mine boolean,
-  import_key text check (import_key ~ '^((2025|2026):[0-9]{1,6}|csv:[a-f0-9]{64}:[0-9]{1,6})$'),
+  import_key text check (import_key ~ '^((2025|2026):[0-9]{1,6}|csv:[a-f0-9]{64}:[0-9]{1,6}|map:[a-f0-9]{16}:[0-9]{1,6}|local:[A-Za-z0-9-]{1,64})$'),
   currency text not null check (currency in ('USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD')),
   gross integer not null check (gross between 0 and 999999999),
   payout integer check (payout between 0 and 999999999),
@@ -68,8 +73,8 @@ grant insert (name, platform, description, category, sold_on, listing_url, sale_
 grant update (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, currency, gross, payout, needs_review, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
 grant select, delete on public.purchases to authenticated;
-grant insert (name, source, description, category, bought_on, currency, cost) on public.purchases to authenticated;
-grant update (name, source, description, category, bought_on, currency, cost) on public.purchases to authenticated;
+grant insert (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review, import_key) on public.purchases to authenticated;
+grant update (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review) on public.purchases to authenticated;
 grant select, delete on public.workbook_archives to authenticated;
 grant insert (filename, checksum, contents) on public.workbook_archives to authenticated;
 

@@ -66,7 +66,8 @@ export async function inspectWorkbook(file) {
   const relations = new Map(elements(xml('xl/_rels/workbook.xml.rels'), 'Relationship')
     .map((rel) => [rel.getAttribute('Id'), rel.getAttribute('Target')]));
   const shared = files['xl/sharedStrings.xml'] ? elements(xml('xl/sharedStrings.xml'), 'si').map(text) : [];
-  const result = { kind: 'xlsx', records: [], invalid: 0, skipped: [], importedSheets: [], sheets: [] };
+  const date1904 = ['1', 'true'].includes(elements(workbook, 'workbookPr')[0]?.getAttribute('date1904') ?? '');
+  const result = { kind: 'xlsx', date1904, records: [], invalid: 0, skipped: [], importedSheets: [], sheets: [] };
   for (const sheet of elements(workbook, 'sheet')) {
     const name = sheet.getAttribute('name');
     const target = relations.get(sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));

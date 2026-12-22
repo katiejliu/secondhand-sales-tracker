@@ -42,8 +42,8 @@ function openLocal(privateMode) {
     if (stored !== null) return JSON.parse(stored);
     if (privateMode) return [];
     return [
-      { id: 'demo-purchase-1', name: 'Linen blazer', source: 'Sample thrift shop', category: 'Clothing', bought_on: localDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), currency: 'USD', cost: 1800 },
-      { id: 'demo-purchase-2', name: 'Striped cotton shirt', source: 'Sample vintage market', category: 'Clothing', bought_on: localDate(), currency: 'USD', cost: 2400 }
+      { id: 'demo-purchase-1', name: 'Linen blazer', source: 'Sample thrift shop', category: 'Clothing', bought_on: localDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), purchase_year: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).getFullYear(), currency: 'USD', cost: 1800 },
+      { id: 'demo-purchase-2', name: 'Striped cotton shirt', source: 'Sample vintage market', category: 'Clothing', bought_on: localDate(), purchase_year: new Date().getFullYear(), currency: 'USD', cost: 2400 }
     ];
   };
   const writePurchases = (rows) => localStorage.setItem(purchasesKey, JSON.stringify(rows));
@@ -100,7 +100,7 @@ function openLocal(privateMode) {
       if (id && current[index].currency !== values.currency && read().some((sale) => sale.purchase_id === id)) {
         throw new Error('Unlink the resale before changing the purchase currency.');
       }
-      if (id) current[index] = { id, ...values };
+      if (id) current[index] = { ...current[index], ...values };
       else current.push({ id: crypto.randomUUID(), ...values });
       writePurchases(current);
     },
@@ -110,6 +110,30 @@ function openLocal(privateMode) {
       const remaining = current.filter((purchase) => purchase.id !== id);
       if (current.length === remaining.length) throw new Error('This purchase no longer exists.');
       writePurchases(remaining);
+    },
+    async importPurchases(rows) {
+      const current = readPurchases();
+      const ids = new Map(current.filter((row) => row.import_key).map((row) => [row.import_key, row.id]));
+      let added = 0;
+      for (const row of rows) {
+        if (ids.has(row.import_key)) continue;
+        const id = crypto.randomUUID();
+        current.push({ ...row, id });
+        ids.set(row.import_key, id);
+        added++;
+      }
+      writePurchases(current);
+      return { ids, added };
+    },
+    async markReviewed(kind, ids) {
+      const wanted = new Set(ids);
+      if (kind === 'sale') write(read().map((row) => wanted.has(row.id) ? { ...row, needs_review: false } : row));
+      else writePurchases(readPurchases().map((row) => wanted.has(row.id) ? { ...row, needs_review: false } : row));
+    },
+    async exportBackup() {
+      if (!privateMode) throw new Error('The demo has no personal data to export.');
+      return { format: 'secondhand-backup', version: 1, exported_at: new Date().toISOString(),
+        sales: read(), purchases: readPurchases(), archives: readArchives() };
     },
     async listArchives() {
       return readArchives().map(({ id, filename, created_at }) => ({ id, filename, created_at }));
@@ -194,17 +218,39 @@ export function openStore(url, key, privateMode = false) {
       unwrap(await query.select('id').single());
     },
     async import(rows) {
-      const inserted = unwrap(await sales().upsert(rows, {
-        onConflict: 'owner_id,import_key', ignoreDuplicates: true
-      }).select('id'));
-      return inserted.length;
+      let added = 0;
+      for (let i = 0; i < rows.length; i += 25) {
+        added += unwrap(await sales().upsert(rows.slice(i, i + 25), {
+          onConflict: 'owner_id,import_key', ignoreDuplicates: true
+        }).select('id')).length;
+      }
+      return added;
     },
     async remove(id) {
       unwrap(await sales().delete().eq('id', id).select('id').single());
     },
     async listPurchases() {
-      return allPages(() => purchases().select('id,name,description,source,category,bought_on,currency,cost')
-        .order('bought_on', { ascending: false }));
+      return allPages(() => purchases().select('id,name,description,source,category,bought_on,purchase_year,currency,cost,needs_review')
+        .order('purchase_year', { ascending: false }).order('bought_on', { ascending: false, nullsFirst: false }));
+    },
+    async importPurchases(rows) {
+      let added = 0;
+      const ids = new Map();
+      for (let i = 0; i < rows.length; i += 100) {
+        const chunk = rows.slice(i, i + 100);
+        added += unwrap(await purchases().upsert(chunk, { onConflict: 'owner_id,import_key', ignoreDuplicates: true })
+          .select('id')).length;
+        for (const row of unwrap(await purchases().select('id,import_key').in('import_key', chunk.map((item) => item.import_key)))) {
+          ids.set(row.import_key, row.id);
+        }
+      }
+      return { ids, added };
+    },
+    async markReviewed(kind, ids) {
+      const table = kind === 'sale' ? sales : purchases;
+      for (let i = 0; i < ids.length; i += 100) {
+        unwrap(await table().update({ needs_review: false }).in('id', ids.slice(i, i + 100)).select('id'));
+      }
     },
     async savePurchase(id, values) {
       const query = id ? purchases().update(values).eq('id', id) : purchases().insert(values);
@@ -228,3 +274,5 @@ export function openStore(url, key, privateMode = false) {
     }
   };
 }
+
+export const browserLedger = () => openLocal(true);
