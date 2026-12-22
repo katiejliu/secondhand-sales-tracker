@@ -1,5 +1,5 @@
 import './style.css';
-import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totalCost, totals, trend } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totalCost, totals, trend } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -179,7 +179,8 @@ function renderSales() {
   const result = totals(reports);
   const unknown = reports.filter((sale) => sale.quantity === null).length;
   const excluded = matching.length - reports.length;
-  $('average').textContent = invalid || !reports.length ? '—' : money(Math.round(result.net / reports.length), currency);
+  const known = reports.filter(amountKnown).length;
+  $('average').textContent = invalid || !known ? '—' : money(Math.round(result.net / known), currency);
   $('net').textContent = invalid ? '—' : money(result.net, currency);
   $('net').classList.toggle('negative', result.net < 0);
   $('count').textContent = invalid ? '—' : String(reports.reduce((sum, sale) => sum + (sale.quantity ?? 0), 0));
@@ -230,13 +231,13 @@ function renderSales() {
       if (sale.customer) details.push(`Customer: ${sale.customer}`);
       if (sale.notes) details.push(`Notes: ${sale.notes}`);
       if (sale.needs_review) details.push('Needs review');
-      return ledgerRow(sale.name, details.join(' · '), money(earnings(sale), sale.currency), actions, earnings(sale) < 0);
+      return ledgerRow(sale.name, details.join(' · '), amountKnown(sale) ? money(earnings(sale), sale.currency) : 'Amount unknown', actions, earnings(sale) < 0);
     });
 }
 
 function renderPurchases() {
   const spending = new Map();
-  for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + row.cost);
+  for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + (row.cost ?? 0));
   $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
   const purchaseReview = purchases.filter((row) => row.needs_review);
@@ -251,7 +252,7 @@ function renderPurchases() {
         linked ? button('View sale', () => openSale(linked)) : button('Resell', () => openSale(null, purchase))];
       const details = [purchase.source, purchase.category, purchaseDate(purchase), linked ? 'Resold' : 'Not linked'];
       if (purchase.needs_review) details.push('Needs review');
-      return ledgerRow(purchase.name, details.join(' · '), money(purchase.cost, purchase.currency), actions);
+      return ledgerRow(purchase.name, details.join(' · '), purchase.cost == null ? 'Amount unknown' : money(purchase.cost, purchase.currency), actions);
     });
 }
 
@@ -360,8 +361,8 @@ function startEntry(type, record, linked) {
   saleField('quantity').required = !editing || editing.quantity !== null;
   saleField('currency').value = currency;
   saleField('mine').value = editing ? editing.mine === null ? '' : editing.mine ? 'yes' : 'no' : 'yes';
-  saleField('gross').value = editing ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
-  saleField('amount_kind').value = editing && editing.payout == null ? 'gross' : 'payout';
+  saleField('gross').value = editing && amountKnown(editing) ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
+  saleField('amount_kind').value = editing && editing.payout == null && editing.gross != null ? 'gross' : 'payout';
   saleField('needs_review').checked = Boolean(editing?.needs_review);
   $('entry-review-label').hidden = !editing?.needs_review;
   updateAmountKind();
@@ -379,7 +380,7 @@ function startEntry(type, record, linked) {
   purchaseField('needs_review').checked = Boolean(editingPurchase?.needs_review);
   $('purchase-review-label').hidden = !editingPurchase?.needs_review;
   purchaseField('currency').value = currency;
-  purchaseField('cost').value = editingPurchase ? (editingPurchase.cost / 100).toFixed(2) : '';
+  purchaseField('cost').value = editingPurchase?.cost != null ? (editingPurchase.cost / 100).toFixed(2) : '';
   const alreadyLinked = editingPurchase && saleFor(editingPurchase.id);
   purchaseField('currency').disabled = Boolean(alreadyLinked);
   $('purchase-link-note').hidden = !alreadyLinked;
@@ -461,10 +462,10 @@ function refreshLinks(selected = $('link-purchase').value) {
   const choices = purchases.filter((purchase) => purchase.currency === saleField('currency').value &&
     (!saleFor(purchase.id) || saleFor(purchase.id)?.id === editing?.id));
   selectOptions($('link-purchase'), [['', 'No linked purchase'], ...choices.map((purchase) =>
-    [purchase.id, `${purchase.name} · ${purchaseDate(purchase)} · ${money(purchase.cost, purchase.currency)}`])], selected);
+    [purchase.id, `${purchase.name} · ${purchaseDate(purchase)} · ${purchase.cost == null ? 'amount unknown' : money(purchase.cost, purchase.currency)}`])], selected);
   const linked = purchaseFor($('link-purchase').value);
   $('link-help').textContent = linked
-    ? `${money(linked.cost, linked.currency)} purchase cost will replace any manually entered original item cost. Linked sales are for one item.`
+    ? `${linked.cost == null ? 'This purchase has no recorded cost yet; its' : `${money(linked.cost, linked.currency)}`} purchase cost will replace any manually entered original item cost. Linked sales are for one item.`
     : 'Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.';
   showKeptCosts();
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cents, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { amountKnown, cents, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -70,4 +70,12 @@ test('newestFirst orders by date, then reverse row order within one imported she
     { name: 'e', sale_year: 2026, sold_on: null, import_key: null }
   ];
   assert.deepEqual(rows.sort((x, y) => newestFirst(x, y)).map((row) => row.name), ['c', 'e', 'b', 'a', 'd']);
+});
+
+test('unknown amounts stay out of totals instead of counting as a known zero', () => {
+  const unknown = { payout: null, gross: null, fees: 0, shipping: 0, other: 0, item_cost: 0 };
+  const known = { payout: 2500, gross: 0, fees: 0, shipping: 0, other: 0, item_cost: 0 };
+  assert.equal(amountKnown(unknown), false);
+  assert.equal(amountKnown({ ...known, payout: 0 }), true);
+  assert.deepEqual(totals([unknown, known]), { gross: 0, net: 2500, costs: 0 });
 });

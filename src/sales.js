@@ -63,11 +63,12 @@ export function cents(value, optional = false) {
 }
 
 export const totalCost = (sale) => sale.fees + sale.shipping + sale.other + (sale.linked_cost ?? sale.item_cost);
-export const earnings = (sale) => (sale.payout ?? sale.gross) - totalCost(sale);
+export const amountKnown = (sale) => sale.payout != null || sale.gross != null;
+export const earnings = (sale) => (sale.payout ?? sale.gross ?? 0) - totalCost(sale);
 
 export function totals(sales) {
   return sales.reduce((result, sale) => ({
-    gross: result.gross + sale.gross,
+    gross: result.gross + (sale.gross ?? 0),
     net: result.net + earnings(sale),
     costs: result.costs + totalCost(sale)
   }), { gross: 0, net: 0, costs: 0 });

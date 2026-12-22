@@ -10,7 +10,7 @@ create table if not exists public.purchases (
   bought_on date check (bought_on between date '1900-01-01' and date '9999-12-31'),
   purchase_year integer not null check (purchase_year between 1900 and 9999),
   currency text not null check (currency in ('USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD')),
-  cost integer not null check (cost between 0 and 999999999),
+  cost integer check (cost between 0 and 999999999),
   needs_review boolean not null default false,
   import_key text check (import_key ~ '^(map:[a-f0-9]{16}:[0-9]{1,6}|local:[A-Za-z0-9-]{1,64})$'),
   unique (owner_id, id, currency),
@@ -32,7 +32,7 @@ create table if not exists public.sales (
   mine boolean,
   import_key text check (import_key ~ '^((2025|2026):[0-9]{1,6}|csv:[a-f0-9]{64}:[0-9]{1,6}|map:[a-f0-9]{16}:[0-9]{1,6}|local:[A-Za-z0-9-]{1,64})$'),
   currency text not null check (currency in ('USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD')),
-  gross integer not null check (gross between 0 and 999999999),
+  gross integer check (gross between 0 and 999999999),
   payout integer check (payout between 0 and 999999999),
   needs_review boolean not null default false,
   ledger text not null default 'resale' check (ledger in ('resale', 'art')),
@@ -65,6 +65,9 @@ create table if not exists public.workbook_archives (
 alter table public.sales add column if not exists ledger text not null default 'resale' check (ledger in ('resale', 'art'));
 alter table public.sales add column if not exists customer text check (char_length(customer) <= 120);
 alter table public.sales add column if not exists notes text check (char_length(notes) <= 1000);
+-- A missing spreadsheet amount is stored as null (unknown), not as zero.
+alter table public.purchases alter column cost drop not null;
+alter table public.sales alter column gross drop not null;
 
 create index if not exists sales_owner_date_idx on public.sales (owner_id, sold_on desc, id desc);
 create index if not exists purchases_owner_date_idx on public.purchases (owner_id, bought_on desc, id desc);
