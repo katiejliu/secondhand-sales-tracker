@@ -147,7 +147,10 @@ export function filterSales(sales, { start, end, platform, category, currency })
     sale.currency === currency);
 }
 
-export function trend(sales, start, end) {
+export const trendKey = (sale, byYear = false) => byYear ? `${yearSpan(sale)}-year` : sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
+
+// byYear groups dated and undated rows under one row per year (or year range).
+export function trend(sales, start, end, byYear = false) {
   const months = new Map();
   if (start && end) {
     const [y, m] = start.split('-').map(Number);
@@ -161,10 +164,10 @@ export function trend(sales, start, end) {
     }
   }
   for (const sale of sales) {
-    const key = sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
+    const key = trendKey(sale, byYear);
     months.set(key, (months.get(key) ?? 0) + earnings(sale));
   }
   // Newest first; a year's undated total sits below that year's dated months.
-  const order = (key) => key.replace(/-unknown$/, '-00');
+  const order = (key) => key.replace(/-(unknown|year)$/, '-00');
   return [...months].sort(([a], [b]) => order(b).localeCompare(order(a)));
 }

@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -255,12 +255,13 @@ function renderSales() {
     return item;
   }) : [node('li', 'No clothing sales for these filters.')]));
 
-  const periodKey = (sale) => sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
-  const months = reports.length ? trend(reports, start, end) : [];
+  const byYear = ledgerView === 'art' && period === 'all';
+  const periodKey = (sale) => trendKey(sale, byYear);
+  const months = reports.length ? trend(reports, start, end, byYear) : [];
   const trendMax = months.reduce((highest, [, value]) => Math.max(highest, Math.abs(value)), 0);
   $('trend').replaceChildren(...(months.length ? months.map(([month, value]) => {
     const [year, part] = month.split(/-(?=[^-]+$)/);
-    const label = part === 'unknown' ? `${year} · date unknown`
+    const label = part === 'year' ? year : part === 'unknown' ? `${year} · date unknown`
       : new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(Number(year), Number(part) - 1, 1));
     return drillDown(label, reports.filter((sale) => periodKey(sale) === month), currency, null, chartRow(label, value, trendMax, currency));
   }) : [node('p', 'No sales to chart for these filters.', 'empty')]));

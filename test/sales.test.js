@@ -119,3 +119,12 @@ test('Marketplace platforms are normalized and legacy labels are kept but flagge
   assert.equal(platformLabel('Facebook Marketplace'), 'Facebook Marketplace (local or shipping not recorded)');
   assert.equal(platformLabel('facebook group'), 'facebook group');
 });
+
+test('trend by year merges dated months and undated rows into one row per year', () => {
+  assert.deepEqual(trend([
+    { sold_on: '2025-12-03', sale_year: 2025, payout: 1000, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 },
+    { sold_on: null, sale_year: 2025, payout: 500, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 },
+    { sold_on: '2026-01-05', sale_year: 2026, payout: 200, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 },
+    { sold_on: null, sale_year: 2014, sale_year_end: 2015, payout: 300, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 }
+  ], undefined, undefined, true), [['2026-year', 200], ['2025-year', 1500], ['2014–2015-year', 300]]);
+});
