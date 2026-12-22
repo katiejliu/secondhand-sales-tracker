@@ -1,20 +1,16 @@
 export const currencies = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD'];
-export const platforms = ['Vinted', 'Facebook Marketplace', 'Depop', 'eBay', 'Poshmark', 'Mercari', 'Other'];
-export const categories = ['Clothing', 'Shoes', 'Accessories', 'Electronics', 'Home & decor', 'Furniture', 'Books', 'Art', 'Collectibles', 'Beauty', 'Sporting goods', 'Other', 'Uncategorized'];
+export const platforms = ['Vinted', 'Facebook Marketplace', 'Depop', 'eBay', 'Poshmark', 'Mercari', "Plato's Closet", 'Other'];
+export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc', 'Uncategorized'];
 export const costs = ['fees', 'shipping', 'item_cost', 'other'];
 
 const categoryWords = {
-  Clothing: /\b(shirts?|t[\s-]?shirts?|tees?|skirts?|dresses?|blouses?|blazers?|coats?|jackets?|jeans|trousers|shorts|sweaters?|cardigans?|hoodies?|leggings)\b/i,
-  Shoes: /\b(shoes?|sneakers?|trainers?|boots?|sandals?|loafers?|heels?|slippers?)\b/i,
-  Accessories: /\b(handbags?|totes?|necklaces?|earrings?|bracelets?|belts?|scarves|scarfs?|sunglasses|purses?|wallets?|hats?)\b/i,
-  Electronics: /\b(laptops?|phones?|tablets?|monitors?|headphones?|speakers?|keyboards?|chargers?|cameras?)\b/i,
-  'Home & decor': /\b(lamps?|vases?|curtains?|rugs?|cushions?|dinnerware|mugs?|candles?)\b/i,
-  Furniture: /\b(tables?|chairs?|sofas?|dressers?|desks?|bookcases?|stools?|cabinets?)\b/i,
-  Books: /\b(books?|paperbacks?|hardcovers?|novels?|cookbooks?|textbooks?)\b/i,
-  Art: /\b(paintings?|watercolou?rs?|etchings?|lithographs?|sculptures?)\b/i,
-  Collectibles: /\b(collectibles?|figurines?|trading cards?|action figures?)\b/i,
-  Beauty: /\b(perfumes?|lipsticks?|makeup|skincare|eyeshadows?|serums?)\b/i,
-  'Sporting goods': /\b(dumbbells?|bicycles?|skateboards?|tennis rackets?|yoga mats?|golf clubs?)\b/i
+  Clothing: /\b(shirts?|t[\s-]?shirts?|tees?|tops?|skirts?|dress(es)?|blouses?|blazers?|coats?|jackets?|jeans|pants|trousers|shorts|sweaters?|cardigans?|hoodies?|leggings|shoes?|sneakers?|boots?|sandals?|loafers?|heels?)\b/i,
+  'Accessories & beauty': /\b(handbags?|bags?|totes?|necklaces?|earrings?|bracelets?|jewelry|belts?|scarves|scarfs?|sunglasses|purses?|wallets?|hats?|beanies?|perfumes?|lipsticks?|lip ?gloss|mascara|makeup|skincare|eyeshadows?|serums?)\b/i,
+  Home: /\b(lamps?|vases?|curtains?|rugs?|cushions?|dinnerware|plates?|mugs?|candles?|mirrors?|tables?|chairs?|sofas?|dressers?|desks?|bookcases?|shel(f|ves)|stools?|cabinets?|blenders?|heaters?|blankets?|decor)\b/i,
+  'Plants & garden': /\b(plants?|succulents?|pots?|planters?|philodendrons?|ferns?|cuttings?|seeds?)\b/i,
+  Electronics: /\b(laptops?|macbook|phones?|tablets?|monitors?|headphones?|earpods|speakers?|keyboards?|chargers?|cameras?|tvs?|routers?)\b/i,
+  'Books, toys & hobbies': /\b(books?|paperbacks?|hardcovers?|novels?|cookbooks?|textbooks?|workbooks?|puzzles?|games?|toys?|yarn|fabric|beads|collectibles?|figurines?|trading cards?|posters?|prints?)\b/i,
+  'Sports & outdoors': /\b(dumbbells?|weights?|bicycles?|bikes?|skateboards?|tennis rackets?|yoga mats?|golf clubs?|helmets?|coolers?|camping)\b/i
 };
 
 const sourceRow = (key) => {
@@ -54,12 +50,38 @@ export function listingLink(value) {
   return url.href;
 }
 
-export function cents(value, optional = false) {
+export function cents(value, optional = false, allowNegative = false) {
   const text = value.trim().replace(',', '.');
   if (!text && optional) return 0;
-  const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text);
-  if (!match) throw new Error('Enter amounts from 0 to 9,999,999.99 with up to two decimal places. Do not use thousands separators.');
-  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  const match = (allowNegative ? /^(-?)(\d{1,7})(?:\.(\d{1,2}))?$/ : /^()(\d{1,7})(?:\.(\d{1,2}))?$/).exec(text);
+  if (!match) throw new Error(allowNegative
+    ? 'Enter an amount from -9,999,999.99 to 9,999,999.99 with up to two decimal places. Do not use thousands separators.'
+    : 'Enter amounts from 0 to 9,999,999.99 with up to two decimal places. Do not use thousands separators.');
+  const amount = Number(match[2]) * 100 + Number((match[3] ?? '').padEnd(2, '0'));
+  return match[1] && amount ? -amount : amount;
+}
+
+export const yearSpan = (sale) => sale.sale_year_end ? `${sale.sale_year}–${sale.sale_year_end}` : String(sale.sale_year);
+
+// Item-weighted averages per platform. Sales without a known quantity or amount are counted separately, not guessed.
+export function platformStats(sales) {
+  const stats = new Map();
+  for (const sale of sales) {
+    const row = stats.get(sale.platform) ?? { total: 0, sales: 0, items: 0, itemAmount: 0, clothingItems: 0, clothingAmount: 0, uncounted: 0 };
+    row.total += earnings(sale);
+    row.sales++;
+    if (sale.quantity == null || !amountKnown(sale)) row.uncounted++;
+    else {
+      row.items += sale.quantity;
+      row.itemAmount += earnings(sale);
+      if (sale.category.toLowerCase() === 'clothing') {
+        row.clothingItems += sale.quantity;
+        row.clothingAmount += earnings(sale);
+      }
+    }
+    stats.set(sale.platform, row);
+  }
+  return stats;
 }
 
 export const totalCost = (sale) => sale.fees + sale.shipping + sale.other + (sale.linked_cost ?? sale.item_cost);
@@ -98,7 +120,7 @@ export function filterSales(sales, { start, end, platform, category, currency })
   return sales.filter((sale) =>
     ((!start && !end) || (sale.sold_on
       ? (!start || sale.sold_on >= start) && (!end || sale.sold_on <= end)
-      : (!start || `${sale.sale_year}-01-01` >= start) && (!end || `${sale.sale_year}-12-31` <= end))) &&
+      : (!start || `${sale.sale_year}-01-01` >= start) && (!end || `${sale.sale_year_end ?? sale.sale_year}-12-31` <= end))) &&
     (!platform || sale.platform === platform) &&
     (!category || sale.category === category) &&
     sale.currency === currency);
@@ -118,8 +140,10 @@ export function trend(sales, start, end) {
     }
   }
   for (const sale of sales) {
-    const key = sale.sold_on?.slice(0, 7) ?? `${sale.sale_year}-unknown`;
+    const key = sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
     months.set(key, (months.get(key) ?? 0) + earnings(sale));
   }
-  return [...months].sort(([a], [b]) => a.localeCompare(b));
+  // Newest first; a year's undated total sits below that year's dated months.
+  const order = (key) => key.replace(/-unknown$/, '-00');
+  return [...months].sort(([a], [b]) => order(b).localeCompare(order(a)));
 }

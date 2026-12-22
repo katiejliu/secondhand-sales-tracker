@@ -28,12 +28,13 @@ create table if not exists public.sales (
   sold_on date check (sold_on between date '1900-01-01' and date '9999-12-31'),
   listing_url text check (char_length(listing_url) <= 2048 and listing_url ~ '^https://[^/@[:space:]]+([/?#][^[:space:]]*)?$'),
   sale_year integer not null check (sale_year between 1900 and 9999),
+  sale_year_end integer,
   quantity integer check (quantity between 1 and 9999),
   mine boolean,
   import_key text check (import_key ~ '^((2025|2026):[0-9]{1,6}|csv:[a-f0-9]{64}:[0-9]{1,6}|map:[a-f0-9]{16}:[0-9]{1,6}|local:[A-Za-z0-9-]{1,64})$'),
   currency text not null check (currency in ('USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD')),
   gross integer check (gross between 0 and 999999999),
-  payout integer check (payout between 0 and 999999999),
+  payout integer check (payout between -999999999 and 999999999),
   needs_review boolean not null default false,
   ledger text not null default 'resale' check (ledger in ('resale', 'art')),
   customer text check (char_length(customer) <= 120),
@@ -68,6 +69,15 @@ alter table public.sales add column if not exists notes text check (char_length(
 -- A missing spreadsheet amount is stored as null (unknown), not as zero.
 alter table public.purchases alter column cost drop not null;
 alter table public.sales alter column gross drop not null;
+-- Year ranges for undated rows (for example 2014–2015); each row is counted once, only when the whole range is included.
+alter table public.sales add column if not exists sale_year_end integer;
+alter table public.sales drop constraint if exists sales_year_range_check;
+alter table public.sales add constraint sales_year_range_check check (sale_year_end is null or (sold_on is null and sale_year_end between sale_year + 1 and sale_year + 5));
+-- Category before the category consolidation, kept so the change can be reviewed or reversed.
+alter table public.sales add column if not exists original_category text;
+-- Negative amounts record refunds or money paid out; they are kept as recorded.
+alter table public.sales drop constraint if exists sales_payout_check;
+alter table public.sales add constraint sales_payout_check check (payout between -999999999 and 999999999);
 
 create index if not exists sales_owner_date_idx on public.sales (owner_id, sold_on desc, id desc);
 create index if not exists purchases_owner_date_idx on public.purchases (owner_id, bought_on desc, id desc);
@@ -78,9 +88,9 @@ revoke all on public.sales from public, anon, authenticated;
 revoke all on public.purchases from public, anon, authenticated;
 revoke all on public.workbook_archives from public, anon, authenticated;
 grant select, delete on public.sales to authenticated;
-grant insert (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, import_key, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant insert (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, import_key, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
-grant update (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant update (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
 grant select, delete on public.purchases to authenticated;
 grant insert (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review, import_key) on public.purchases to authenticated;

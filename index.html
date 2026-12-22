@@ -70,6 +70,7 @@
           <label>Platform<select id="platform-filter"></select></label>
           <label>Category<select id="category-filter"></select></label>
           <label>Currency<select id="currency-filter"></select></label>
+          <button type="button" class="button subtle" id="reset-filters">Reset filters</button>
           <div id="date-filters" class="date-filters" hidden>
             <label>From<input type="date" id="from"></label>
             <label>Through<input type="date" id="through"></label>
@@ -88,9 +89,16 @@
           </section>
           <section class="panel report" aria-labelledby="category-title">
             <div class="panel-heading"><div><p class="eyebrow">BREAKDOWN</p><h2 id="category-title">By category</h2></div></div>
+            <p class="fineprint">Click a category to see its sales.</p>
             <div id="categories" class="breakdown"></div>
           </section>
         </div>
+        <section class="panel platforms" aria-labelledby="platforms-title">
+          <div class="panel-heading"><div><p class="eyebrow">WHERE YOU SELL</p><h2 id="platforms-title">By platform</h2></div></div>
+          <p class="fineprint" id="platforms-note"></p>
+          <div class="platform-row platform-head" aria-hidden="true"><span>Platform</span><span>Avg per item</span><span>Avg per clothing item</span></div>
+          <div id="platforms-report" class="breakdown"></div>
+        </section>
         <section class="panel reuse" aria-labelledby="reuse-title">
           <div><p class="eyebrow">KEEPING ITEMS IN USE</p><h2 id="reuse-title">Reuse activity</h2>
             <p class="fineprint" id="reuse-note">Counts reflect the current filters and known quantities. Resale does not necessarily replace a new purchase, so these are not estimates of water, carbon, or waste saved.</p>

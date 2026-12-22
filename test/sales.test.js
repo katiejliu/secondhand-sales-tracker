@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amountKnown, cents, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { amountKnown, cents, platformStats, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -39,9 +39,10 @@ test('whole-year filters include year-only records without assigning a false mon
 });
 
 test('category suggestions apply clear item keywords without guessing ambiguous listings', () => {
-  assert.equal(suggestCategory('Vintage brown leather loafers'), 'Shoes');
+  assert.equal(suggestCategory('Vintage brown leather loafers'), 'Clothing');
+  assert.equal(suggestCategory('Rubber tree plant'), 'Plants & garden');
   assert.equal(suggestCategory('Brown wool coat'), 'Clothing');
-  assert.equal(suggestCategory('Coat and boots bundle'), null);
+  assert.equal(suggestCategory('Coat and lamp bundle'), null);
   assert.equal(suggestCategory('Like new, brown and white'), null);
 });
 test('workbook rows retain year, quantity and ownership but do not infer a date or cost', () => {
@@ -78,4 +79,24 @@ test('unknown amounts stay out of totals instead of counting as a known zero', (
   assert.equal(amountKnown(unknown), false);
   assert.equal(amountKnown({ ...known, payout: 0 }), true);
   assert.deepEqual(totals([unknown, known]), { gross: 0, net: 2500, costs: 0 });
+});
+
+test('year ranges count once and only when the whole range is in the period', () => {
+  const ranged = { sold_on: null, sale_year: 2014, sale_year_end: 2015, platform: 'Facebook', category: 'Misc', currency: 'USD', payout: 1000, gross: 0, fees: 0, shipping: 0, other: 0, item_cost: 0 };
+  assert.equal(filterSales([ranged], { start: '2014-01-01', end: '2014-12-31', currency: 'USD' }).length, 0);
+  assert.equal(filterSales([ranged], { start: '2014-01-01', end: '2015-12-31', currency: 'USD' }).length, 1);
+  assert.deepEqual(trend([ranged]), [['2014–2015-unknown', 1000]]);
+  assert.equal(cents('-70', false, true), -7000);
+  assert.throws(() => cents('-70'));
+});
+
+test('platform averages are per known item and keep clothing separate', () => {
+  const base = { platform: 'Depop', currency: 'USD', gross: 0, fees: 0, shipping: 0, other: 0, item_cost: 0 };
+  const stats = platformStats([
+    { ...base, category: 'Clothing', quantity: 2, payout: 2000 },
+    { ...base, category: 'Home', quantity: 1, payout: 1000 },
+    { ...base, category: 'Clothing', quantity: null, payout: 500 }
+  ]).get('Depop');
+  assert.deepEqual({ items: stats.items, itemAmount: stats.itemAmount, clothingItems: stats.clothingItems, clothingAmount: stats.clothingAmount, uncounted: stats.uncounted },
+    { items: 3, itemAmount: 3000, clothingItems: 2, clothingAmount: 2000, uncounted: 1 });
 });

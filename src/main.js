@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totalCost, totals, trend } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platformStats, platforms, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -73,7 +73,7 @@ const sortLabels = (values) => [...new Set(values)].sort((a, b) => a.localeCompa
 const textOptions = (values) => values.map((value) => [value, value]);
 const purchaseFor = (id) => purchases.find((purchase) => purchase.id === id);
 const saleFor = (id) => allSales.find((sale) => sale.purchase_id === id);
-const yearLabel = (record) => `${record.sale_year} · date unknown`;
+const yearLabel = (record) => `${yearSpan(record)} · date unknown`;
 const purchaseDate = (row) => row.bought_on ? dateLabel(row.bought_on) : `${row.purchase_year} · date unknown`;
 let shownSales = [];
 let shownPurchases = [];
@@ -100,6 +100,63 @@ function renderReport(id, values, currency, empty) {
   $(id).replaceChildren(...(values.length
     ? values.map(([label, amount]) => chartRow(label, amount, max, currency))
     : [node('p', empty, 'empty')]));
+}
+
+function drillList(rows, currency) {
+  const list = node('ul', undefined, 'drill-list');
+  for (const sale of rows.slice(0, 200)) {
+    const item = node('li');
+    item.append(node('span', `${sale.name} · ${sale.sold_on ? dateLabel(sale.sold_on) : yearSpan(sale)}`),
+      node('strong', amountKnown(sale) ? money(earnings(sale), currency) : 'Amount unknown', earnings(sale) < 0 ? 'negative' : ''));
+    list.append(item);
+  }
+  if (rows.length > 200) list.append(node('li', `…and ${rows.length - 200} more. Use “Show in sales log” to see them all.`, 'fineprint'));
+  return list;
+}
+
+function drillDown(label, rows, currency, filterId, summaryContent) {
+  const details = node('details', undefined, 'drill');
+  const summary = node('summary');
+  summary.append(summaryContent);
+  details.append(summary);
+  details.addEventListener('toggle', () => {
+    if (!details.open || details.dataset.filled) return;
+    details.dataset.filled = 'yes';
+    const show = button('Show in sales log', () => {
+      $(filterId).value = label;
+      salePage = 0;
+      renderSales();
+      $('sales').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    details.append(node('p', `${rows.length} sale${rows.length === 1 ? '' : 's'}, newest first`, 'fineprint'), drillList(rows, currency), show);
+  });
+  return details;
+}
+
+function renderBreakdown(id, values, currency, empty, reports, field, filterId) {
+  const max = values.reduce((highest, [, value]) => Math.max(highest, Math.abs(value)), 0);
+  $(id).replaceChildren(...(values.length
+    ? values.map(([label, amount]) => drillDown(label, reports.filter((sale) => sale[field] === label), currency, filterId,
+      chartRow(label, amount, max, currency)))
+    : [node('p', empty, 'empty')]));
+}
+
+function renderPlatforms(reports, currency) {
+  const stats = [...platformStats(reports)].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+  const average = (amount, items) => items ? money(Math.round(amount / items), currency) : '—';
+  $('platforms-report').replaceChildren(...(stats.length ? stats.map(([platform, row]) => {
+    const summary = node('div', undefined, 'platform-row');
+    const name = node('span', undefined, 'platform-name');
+    name.append(node('strong', platform), node('small', `${row.sales} sale${row.sales === 1 ? '' : 's'} · ${money(row.total, currency)} total`));
+    summary.append(name,
+      node('span', `${average(row.itemAmount, row.items)}`, 'platform-avg'),
+      node('span', `${average(row.clothingAmount, row.clothingItems)}`, 'platform-avg'));
+    const details = drillDown(platform, reports.filter((sale) => sale.platform === platform), currency, 'platform-filter', summary);
+    if (row.uncounted) details.title = `${row.uncounted} sale${row.uncounted === 1 ? '' : 's'} without a known quantity or amount are not in the averages.`;
+    return details;
+  }) : [node('p', 'Platform averages appear here as you log sales.', 'empty')]));
+  const uncounted = stats.reduce((sum, [, row]) => sum + row.uncounted, 0);
+  $('platforms-note').textContent = `Averages are per item: amount made ÷ items sold, using sales with a known quantity and amount. Clothing uses the Clothing category.${uncounted ? ` ${uncounted} sale${uncounted === 1 ? '' : 's'} without a known quantity or amount ${uncounted === 1 ? 'is' : 'are'} left out of the averages.` : ''}`;
 }
 
 function renderChoices() {
@@ -203,8 +260,9 @@ function renderSales() {
 
   const summaries = new Map();
   for (const sale of reports) summaries.set(sale.category, (summaries.get(sale.category) ?? 0) + earnings(sale));
-  renderReport('categories', [...summaries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), currency,
-    'Category earnings appear here as you log sales.');
+  renderBreakdown('categories', [...summaries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), currency,
+    'Category earnings appear here as you log sales.', reports, 'category', 'category-filter');
+  renderPlatforms(reports, currency);
 
   shownSales = visible;
   showPage($('sales'), visible, salePage, (index) => { salePage = index; }, renderSales,
@@ -855,6 +913,19 @@ function wire() {
   for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
+  $('reset-filters').onclick = () => {
+    $('period').value = 'all';
+    $('platform-filter').value = '';
+    $('category-filter').value = '';
+    $('currency-filter').value = $('currency-filter').options[0]?.value ?? 'USD';
+    $('from').value = '';
+    $('through').value = '';
+    $('review-only').checked = false;
+    $('include-unreviewed').checked = false;
+    salePage = 0;
+    renderSales();
+    announce('status', 'Filters reset.');
+  };
   $('sales-tab').onclick = () => { showTab('sales'); render(); };
   $('purchases-tab').onclick = () => showTab('purchases');
   $('add-sale').onclick = () => currentTab === 'purchases' ? openPurchase() : openSale();
@@ -1017,14 +1088,15 @@ function wire() {
       const purchase = purchaseFor(values.get('purchase_id'));
       const quantity = values.get('quantity') ? Number(values.get('quantity')) : null;
       const payout = values.get('amount_kind') === 'payout';
-      const amount = cents(values.get('gross'));
+      const amount = cents(values.get('gross'), false, true);
       if (purchase && quantity !== 1) throw new Error('A linked purchase can only be used on a one-item sale.');
       const record = {
         name: clean(values.get('name'), 'an item name'), platform: clean(values.get('platform'), 'a platform'),
         category: clean(values.get('category'), 'a category'), sold_on: date,
         description: values.get('description').trim() || null,
         listing_url: listingLink(values.get('listing_url')),
-        sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, currency: values.get('currency'),
+        sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, sale_year_end: date ? null : editing?.sale_year_end ?? null,
+        currency: values.get('currency'),
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
         gross: payout ? editing?.gross ?? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
         purchase_id: purchase?.id ?? null, ledger: values.get('ledger'),

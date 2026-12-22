@@ -1,4 +1,4 @@
-const saleFields = ['name', 'description', 'platform', 'category', 'sold_on', 'listing_url', 'sale_year', 'quantity', 'mine',
+const saleFields = ['name', 'description', 'platform', 'category', 'sold_on', 'listing_url', 'sale_year', 'sale_year_end', 'quantity', 'mine',
   'currency', 'gross', 'payout', 'needs_review', 'ledger', 'customer', 'notes', 'fees', 'shipping', 'item_cost', 'other', 'photo'];
 const purchaseFields = ['name', 'description', 'source', 'category', 'bought_on', 'purchase_year', 'currency', 'cost', 'needs_review'];
 const pick = (row, fields) => Object.fromEntries(fields.filter((key) => row[key] !== undefined).map((key) => [key, row[key]]));
