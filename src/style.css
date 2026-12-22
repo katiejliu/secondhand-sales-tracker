@@ -192,3 +192,7 @@ fieldset .fineprint { margin-top: .45rem; }
 .resold-badge { color: #fff; background: var(--green); border-color: var(--green); margin-left: .2rem; }
 .ledger-row.resold, .drill-list li.resold { background: #eaf3e6; box-shadow: inset 4px 0 0 var(--green); padding-left: .5rem; border-radius: 6px; }
 .ledger-row.resold .item-identity { display: grid; gap: .2rem; justify-items: start; }
+.tab-export { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin: .2rem 0 .7rem; }
+.tab-export small { color: var(--muted, #667); font-size: .75rem; align-self: center; }
+.tab-export .year-pick { margin: 0; }
+.tab-export [role=status] { flex-basis: 100%; margin: 0; }

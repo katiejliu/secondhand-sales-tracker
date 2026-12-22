@@ -27,3 +27,9 @@ test('Excel export keeps text as plain strings, unknowns blank and negatives int
   assert.match(art, /Fictional/);
   assert.match(sheet(3), /<c r="H2" s="2"><v>12.5<\/v>.*Yes/s);
 });
+
+test('A single-tab export keeps only that sheet plus About', () => {
+  const sheets = exportSheets({ sales: [], purchases: [purchase], allSales: [sale], scope: '2025', exportedOn: '2026-12-22', only: 'purchases' });
+  assert.deepEqual(sheets.map((sheet) => sheet.name), ['Clothing purchases', 'About']);
+  assert.equal(sheets[0].rows[0].resold, 'Yes'); // resold status still comes from every sale
+});

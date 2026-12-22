@@ -176,6 +176,8 @@ function showTab(tab) {
   $('sales-view').hidden = tab === 'purchases';
   $('purchases-view').hidden = tab !== 'purchases';
   for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
+  $('export-ledger').textContent = `Export ${ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales'} to Excel`;
+  announce('export-ledger-status');
   $('import-workbook').hidden = tab === 'purchases';
 }
 
@@ -214,6 +216,26 @@ function showPage(target, rows, page, setPage, render, empty, buildRow) {
   next.disabled = index + 1 === pages;
   nav.append(previous, node('span', `Page ${index + 1} of ${pages}`), next);
   target.append(nav);
+}
+
+function describeFilters(filters) {
+  const period = $('period').selectedOptions[0].textContent;
+  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? platformLabel(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}`;
+}
+
+async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, scope, only }, filename) {
+  const [{ buildXlsx }, { exportSheets }] = await Promise.all([import('./xlsx.js'), import('./export.js')]);
+  const file = buildXlsx(exportSheets({
+    sales: [...chosenSales].sort((a, b) => newestFirst(a, b)),
+    purchases: [...chosenPurchases].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on')),
+    allSales, allPurchases: purchases, scope, only, exportedOn: localDate()
+  }));
+  const url = URL.createObjectURL(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const link = node('a');
+  link.href = url;
+  link.download = `${filename}-${localDate()}.xlsx`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function currentFilters() {
@@ -1282,27 +1304,41 @@ function wire() {
   $('review-sales').onclick = () => markShownReviewed('sale');
   $('review-purchases').onclick = () => markShownReviewed('purchase');
   $('purchase-review-only').onchange = () => { purchasePage = 0; renderPurchases(); };
+  const tabExport = (status, run) => async () => {
+    try {
+      announce(status, await run());
+    } catch (error) {
+      announce(status, error.message, true);
+    }
+  };
+  $('export-ledger').onclick = tabExport('export-ledger-status', async () => {
+    // sales holds only the open tab's ledger.
+    const filters = currentFilters();
+    if (filters.start && filters.end && filters.start > filters.end) throw new Error('The start date must be on or before the end date.');
+    const name = ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales';
+    const chosen = filterSales(sales, filters).filter(inView);
+    const scope = `${name} matching: ${describeFilters(filters)}. Entries needing review are included and marked.`;
+    await downloadXlsx({ sales: chosen, purchases: [], scope, only: ledgerView }, `secondhand-${ledgerView === 'art' ? 'paintings-ornaments' : 'sales'}`);
+    return `Downloaded ${chosen.length} ${name.toLowerCase()} entr${chosen.length === 1 ? 'y' : 'ies'} as an Excel file. Keep it private.`;
+  });
+  const exportPurchases = (all) => tabExport('export-purchases-status', async () => {
+    const year = $('purchase-year').value;
+    const chosen = all ? purchases : purchases.filter((row) => String(row.purchase_year) === year);
+    await downloadXlsx({ sales: [], purchases: chosen, scope: all ? 'All clothing purchases, every year and currency.' : `Clothing purchases from ${year}.`, only: 'purchases' },
+      `secondhand-purchases-${all ? 'all' : year}`);
+    return `Downloaded ${chosen.length} purchase${chosen.length === 1 ? '' : 's'}${all ? '' : ` from ${year}`} as an Excel file. Keep it private.`;
+  });
+  $('export-purchases').onclick = exportPurchases(false);
+  $('export-purchases-all').onclick = exportPurchases(true);
   $('export-excel').onclick = () => dataAction(async () => {
-    const [{ buildXlsx }, { exportSheets }] = await Promise.all([import('./xlsx.js'), import('./export.js')]);
     const filters = currentFilters();
     const filtered = $('export-scope').value === 'filtered';
     if (filtered && filters.start && filters.end && filters.start > filters.end) throw new Error('The start date must be on or before the end date.');
-    const chosen = filtered ? filterSales(sales, filters) : sales;
-    const period = $('period').selectedOptions[0].textContent;
+    const chosen = filtered ? filterSales(allSales, filters) : allSales;
     const scope = filtered
-      ? `Sales and paintings matching: ${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? platformLabel(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}. Entries needing review are included and marked. All clothing purchases.`
+      ? `Sales and paintings matching: ${describeFilters(filters)}. Entries needing review are included and marked. All clothing purchases.`
       : 'All sales, paintings & ornaments and clothing purchases in your account, in every currency.';
-    const file = buildXlsx(exportSheets({
-      sales: [...chosen].sort((a, b) => newestFirst(a, b)),
-      purchases: [...purchases].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on')),
-      scope, exportedOn: localDate()
-    }));
-    const url = URL.createObjectURL(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    const link = node('a');
-    link.href = url;
-    link.download = `secondhand-${filtered ? 'filtered' : 'all'}-${localDate()}.xlsx`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await downloadXlsx({ sales: chosen, purchases, scope }, `secondhand-${filtered ? 'filtered' : 'all'}`);
     announce('data-status', `Excel file downloaded with ${chosen.length} sale${chosen.length === 1 ? '' : 's'} and ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}. It contains your private records; keep it somewhere safe.`);
   });
   $('purchase-year').onchange = renderPurchaseYear;

@@ -59,6 +59,11 @@
           <button type="button" class="tab" id="purchases-tab" aria-pressed="false">Clothing purchases</button>
         </nav>
         <div id="sales-view">
+        <div class="tab-export">
+          <button type="button" class="button primary" id="export-ledger">Export Sales to Excel</button>
+          <small>Exports what matches the filters below.</small>
+          <p id="export-ledger-status" class="fineprint" role="status" hidden></p>
+        </div>
         <section class="filters" aria-label="Dashboard filters">
           <label>Period<select id="period">
             <option value="all" selected>All time</option>
@@ -128,7 +133,12 @@
               <button type="button" class="button subtle" id="add-purchase">Add purchase</button>
             </div>
             <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
-            <div class="year-pick"><label>Year<select id="purchase-year"></select></label></div>
+            <div class="tab-export">
+              <div class="year-pick"><label>Year<select id="purchase-year"></select></label></div>
+              <button type="button" class="button primary" id="export-purchases">Export this year to Excel</button>
+              <button type="button" class="button subtle" id="export-purchases-all">Export all years</button>
+              <p id="export-purchases-status" class="fineprint" role="status" hidden></p>
+            </div>
             <section class="metrics" aria-label="Clothing purchases for the selected year" aria-live="polite">
               <article class="metric featured"><p>Money spent</p><strong id="year-spent">—</strong><small id="year-spent-note">Known costs</small></article>
               <article class="metric"><p>Items bought</p><strong id="year-items">—</strong><small>Each entry counts as 1</small></article>

@@ -58,9 +58,10 @@ const purchaseColumns = [
 ];
 
 // scope: { label, filtered } describes what was exported, for the About sheet.
-export function exportSheets({ sales, purchases, scope, exportedOn }) {
-  const purchaseFor = (id) => purchases.find((row) => row.id === id);
-  const resold = new Set(sales.map((sale) => sale.purchase_id).filter(Boolean));
+// only: 'resale', 'art' or 'purchases' keeps just that sheet (plus About).
+export function exportSheets({ sales, purchases, scope, exportedOn, only, allPurchases = purchases, allSales = sales }) {
+  const purchaseFor = (id) => allPurchases.find((row) => row.id === id);
+  const resold = new Set(allSales.map((sale) => sale.purchase_id).filter(Boolean));
   const ledger = (name) => sales.filter((sale) => (sale.ledger ?? 'resale') === name).map((sale) => saleRow(sale, purchaseFor));
   const about = [
     ['Exported', exportedOn],
@@ -73,13 +74,14 @@ export function exportSheets({ sales, purchases, scope, exportedOn }) {
     ['Photos', 'Photos are not included in this file. "Has photo" shows which entries have one in the app.'],
     ['Privacy', 'This file was created in your browser and contains your private records. Store and share it carefully.']
   ].map(([topic, detail]) => ({ topic, detail }));
-  return [
-    { name: 'Sales', columns: saleColumns(false), rows: ledger('resale') },
-    { name: 'Paintings & ornaments', columns: saleColumns(true), rows: ledger('art') },
+  const sheets = [
+    { key: 'resale', name: 'Sales', columns: saleColumns(false), rows: ledger('resale') },
+    { key: 'art', name: 'Paintings & ornaments', columns: saleColumns(true), rows: ledger('art') },
     {
-      name: 'Clothing purchases', columns: purchaseColumns,
+      key: 'purchases', name: 'Clothing purchases', columns: purchaseColumns,
       rows: purchases.map((row) => ({ ...row, cost: amount(row.cost), resold: resold.has(row.id) ? 'Yes' : 'No', review: row.needs_review ? 'Yes' : null }))
     },
     { name: 'About', columns: [{ header: 'Topic', key: 'topic', width: 18 }, { header: 'Details', key: 'detail', width: 90 }], rows: about }
   ];
+  return only ? sheets.filter((sheet) => sheet.key === only || sheet.name === 'About') : sheets;
 }
