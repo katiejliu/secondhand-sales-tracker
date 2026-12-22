@@ -61,10 +61,10 @@
         <div id="sales-view">
         <section class="filters" aria-label="Dashboard filters">
           <label>Period<select id="period">
+            <option value="all" selected>All time</option>
+            <option value="year">This year</option>
             <option value="six">Last 6 months</option>
             <option value="month">This month</option>
-            <option value="year">This year</option>
-            <option value="all">All time</option>
             <option value="custom">Custom dates</option>
           </select></label>
           <label>Platform<select id="platform-filter"></select></label>
@@ -163,6 +163,10 @@
             <label>Ownership<select name="mine"><option value="yes">Mine</option><option value="no">Not mine</option><option value="">Unspecified</option></select></label>
           </div>
           <p id="sale-suggestion" class="fineprint" aria-live="polite"></p>
+          <div id="art-fields" class="field-grid" hidden>
+            <label>Customer name (optional)<input name="customer" maxlength="120" autocomplete="off"></label>
+            <label>Notes (optional)<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+          </div>
           <p id="unknown-date" class="fineprint" hidden></p>
           <label>Marketplace listing link (optional)<input name="listing_url" type="url" inputmode="url" maxlength="2048" placeholder="https://…" aria-describedby="listing-help"></label>
           <p id="listing-help" class="fineprint">Paste an HTTPS listing URL. The tracker will not connect to your marketplace account or fetch the listing.</p>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cents, dateRange, filterSales, listingLink, suggestCategory, totals, trend } from '../src/sales.js';
+import { cents, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -59,4 +59,15 @@ test('workbook rows retain year, quantity and ownership but do not infer a date 
     [null, 2025, null, false, 'Clothing', 2550, 0, '2025:3']
   ]);
   assert.throws(() => mapWorkbookRows([{ ...header, A: 'different' }, base], '2025'), /header/);
+});
+
+test('newestFirst orders by date, then reverse row order within one imported sheet', () => {
+  const rows = [
+    { name: 'a', sale_year: 2026, sold_on: null, import_key: '2026:3' },
+    { name: 'b', sale_year: 2026, sold_on: null, import_key: '2026:10' },
+    { name: 'c', sale_year: 2026, sold_on: '2026-02-01', import_key: null },
+    { name: 'd', sale_year: 2025, sold_on: null, import_key: '2025:99' },
+    { name: 'e', sale_year: 2026, sold_on: null, import_key: null }
+  ];
+  assert.deepEqual(rows.sort((x, y) => newestFirst(x, y)).map((row) => row.name), ['c', 'e', 'b', 'a', 'd']);
 });

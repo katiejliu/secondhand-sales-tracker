@@ -1,5 +1,5 @@
 import './style.css';
-import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, platforms, suggestCategory, totals, trend } from './sales.js';
+import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totals, trend } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -172,7 +172,7 @@ function renderSales() {
   const matching = invalid ? [] : filterSales(sales, {
     start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency
   }).map((sale) => ({ ...sale, linked_cost: purchaseFor(sale.purchase_id)?.cost }))
-    .sort((a, b) => b.sale_year - a.sale_year || (b.sold_on ?? '').localeCompare(a.sold_on ?? '') || a.name.localeCompare(b.name));
+    .sort((a, b) => newestFirst(a, b));
   const review = matching.filter((sale) => sale.needs_review);
   const reports = $('include-unreviewed').checked ? matching : matching.filter((sale) => !sale.needs_review);
   const visible = $('review-only').checked ? review : matching;
@@ -228,6 +228,8 @@ function renderSales() {
       if (sale.mine === false) details.push('Not mine');
       if (sale.purchase_id) details.push('Linked purchase');
       if (sale.payout != null) details.push(`Recorded payout ${money(sale.payout, sale.currency)}`);
+      if (sale.customer) details.push(`Customer: ${sale.customer}`);
+      if (sale.notes) details.push(`Notes: ${sale.notes}`);
       if (sale.needs_review) details.push('Needs review');
       return ledgerRow(sale.name, details.join(' · '), money(earnings(sale), sale.currency), actions, earnings(sale) < 0);
     });
@@ -240,8 +242,8 @@ function renderPurchases() {
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
   const purchaseReview = purchases.filter((row) => row.needs_review);
   $('purchase-review-controls').hidden = !purchaseReview.length && !$('purchase-review-only').checked;
-  const ordered = ($('purchase-review-only').checked ? purchaseReview : [...purchases]).sort((a, b) =>
-    (b.purchase_year ?? 0) - (a.purchase_year ?? 0) || (b.bought_on ?? '').localeCompare(a.bought_on ?? '') || a.name.localeCompare(b.name));
+  const ordered = ($('purchase-review-only').checked ? purchaseReview : [...purchases])
+    .sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on'));
   shownPurchases = ordered;
   showPage($('purchases'), ordered, purchasePage, (index) => { purchasePage = index; }, renderPurchases,
     'No clothing purchases yet. Add one to start tracking your spending.', (purchase) => {
@@ -348,6 +350,9 @@ function startEntry(type, record, linked) {
   saleField('description').value = editing?.description ?? linked?.description ?? '';
   saleField('platform').value = editing?.platform ?? '';
   saleField('ledger').value = editing?.ledger ?? ledgerView;
+  saleField('customer').value = editing?.customer ?? '';
+  saleField('notes').value = editing?.notes ?? '';
+  showArtFields();
   saleField('category').value = editing?.category ?? linked?.category ?? '';
   saleField('listing_url').value = editing?.listing_url ?? '';
   saleField('sold_on').value = sold;
@@ -412,6 +417,10 @@ function switchEntry() {
   saleForm.hidden = !sale;
   purchaseForm.hidden = sale;
   announce('sale-message');
+}
+
+function showArtFields() {
+  $('art-fields').hidden = saleField('ledger').value !== 'art';
 }
 
 function updateAmountKind() {
@@ -870,6 +879,7 @@ function wire() {
   });
   $('entry-type').onchange = switchEntry;
   $('entry-amount-kind').onchange = updateAmountKind;
+  saleField('ledger').onchange = showArtFields;
   $('sale-currency').onchange = () => refreshLinks();
   $('link-purchase').onchange = () => refreshLinks();
   for (const form of [saleForm, purchaseForm]) {
@@ -1019,6 +1029,7 @@ function wire() {
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
         gross: payout ? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
         purchase_id: purchase?.id ?? null, ledger: values.get('ledger'),
+        customer: values.get('customer').trim() || null, notes: values.get('notes').trim() || null,
         ...keptCosts()
       };
       if (photoValue !== undefined) record.photo = photoValue;

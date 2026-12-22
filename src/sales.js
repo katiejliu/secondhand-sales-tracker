@@ -17,6 +17,21 @@ const categoryWords = {
   'Sporting goods': /\b(dumbbells?|bicycles?|skateboards?|tennis rackets?|yoga mats?|golf clubs?)\b/i
 };
 
+const sourceRow = (key) => {
+  const match = /^(20\d\d|map:[a-f0-9]{16}|csv:[a-f0-9]{64}):(\d{1,6})$/.exec(key ?? '');
+  return match ? { source: match[1], row: Number(match[2]) } : null;
+};
+
+// Newest first: by date, then year; rows from the same imported sheet keep reverse spreadsheet order.
+export function newestFirst(a, b, year = 'sale_year', date = 'sold_on') {
+  const left = sourceRow(a.import_key);
+  const right = sourceRow(b.import_key);
+  return (b[year] ?? 0) - (a[year] ?? 0) || (b[date] ?? '').localeCompare(a[date] ?? '') ||
+    Number(Boolean(left)) - Number(Boolean(right)) ||
+    (left && right ? left.source.localeCompare(right.source) || right.row - left.row : 0) ||
+    a.name.localeCompare(b.name);
+}
+
 export function suggestCategory(description) {
   const matches = Object.entries(categoryWords).filter(([, words]) => words.test(description));
   return matches.length === 1 ? matches[0][0] : null;
