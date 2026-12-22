@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platformStats, platforms, reuseByYear, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -147,7 +147,7 @@ function renderPlatforms(reports, currency) {
   $('platforms-report').replaceChildren(...(stats.length ? stats.map(([platform, row]) => {
     const summary = node('div', undefined, 'platform-row');
     const name = node('span', undefined, 'platform-name');
-    name.append(node('strong', platform), node('small', `${row.sales} sale${row.sales === 1 ? '' : 's'} · ${money(row.total, currency)} total`));
+    name.append(node('strong', platformLabel(platform)), node('small', `${row.sales} sale${row.sales === 1 ? '' : 's'} · ${money(row.total, currency)} total`));
     summary.append(name,
       node('span', `${average(row.itemAmount, row.items)}`, 'platform-avg'),
       node('span', `${average(row.clothingAmount, row.clothingItems)}`, 'platform-avg'));
@@ -162,9 +162,11 @@ function renderPlatforms(reports, currency) {
 function renderChoices() {
   const platformNames = sortLabels(sales.map((sale) => sale.platform));
   const categoryNames = sortLabels(sales.map((sale) => sale.category));
-  selectOptions($('platform-filter'), [['', 'All platforms'], ...textOptions(platformNames)]);
+  selectOptions($('platform-filter'), [['', 'All platforms'], ...platformNames.map((value) => [value, platformLabel(value)])]);
   selectOptions($('category-filter'), [['', 'All categories'], ...textOptions(categoryNames)]);
-  $('platforms').replaceChildren(...sortLabels([...platforms, ...platformNames]).map((value) => new Option(value)));
+  const suggestions = new Map();
+  for (const value of [...platformNames, ...platforms]) if (!legacyPlatforms[value] && !suggestions.has(value.toLowerCase())) suggestions.set(value.toLowerCase(), value);
+  $('platforms').replaceChildren(...sortLabels([...suggestions.values()]).map((value) => new Option(value)));
   $('category-options').replaceChildren(...sortLabels([...categories, ...categoryNames, ...purchases.map((row) => row.category)]).map((value) => new Option(value)));
 }
 
@@ -287,7 +289,7 @@ function renderSales() {
           actions.unshift(node('span', `Invalid listing link. ${error.message}`, 'fineprint'));
         }
       }
-      const details = [sale.platform, sale.category, sale.sold_on ? dateLabel(sale.sold_on) : yearLabel(sale)];
+      const details = [platformLabel(sale.platform), sale.category, sale.sold_on ? dateLabel(sale.sold_on) : yearLabel(sale)];
       if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
       if (sale.mine === false) details.push('Not mine');
       if (sale.purchase_id) details.push('Linked purchase');
@@ -1097,7 +1099,7 @@ function wire() {
       const amount = cents(values.get('gross'), false, true);
       if (purchase && quantity !== 1) throw new Error('A linked purchase can only be used on a one-item sale.');
       const record = {
-        name: clean(values.get('name'), 'an item name'), platform: clean(values.get('platform'), 'a platform'),
+        name: clean(values.get('name'), 'an item name'), platform: normalizePlatform(clean(values.get('platform'), 'a platform')),
         category: clean(values.get('category'), 'a category'), sold_on: date,
         description: values.get('description').trim() || null,
         listing_url: listingLink(values.get('listing_url')),

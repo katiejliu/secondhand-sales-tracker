@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
+import { normalizePlatform } from './sales.js';
 
 const supported = new Set(['2025', '2026']);
 const headers = ['place', 'price', 'number of items', 'mine', 'clothing?'];
@@ -16,7 +17,7 @@ export function mapWorkbookRows(rows, sheet) {
   let invalid = 0;
   for (const row of data) {
     if (!'ABCDE'.split('').some((key) => row[key]?.trim())) continue;
-    const platform = row.A?.trim();
+    const platform = row.A?.trim() ? normalizePlatform(row.A) : undefined;
     const gross = Number(row.B) * 100;
     const quantity = row.C?.trim() ? Number(row.C) : null;
     const mine = marker(row.D);

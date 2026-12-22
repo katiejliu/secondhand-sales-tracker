@@ -1,5 +1,10 @@
 export const currencies = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD'];
-export const platforms = ['Vinted', 'Facebook Marketplace', 'Depop', 'eBay', 'Poshmark', 'Mercari', "Plato's Closet", 'Other'];
+export const platforms = ['Vinted', 'Facebook Marketplace - local', 'Facebook Marketplace - shipping', 'facebook group', 'Depop', 'eBay', 'Poshmark', 'Mercari', "Plato's Closet", 'Other'];
+// Older entries recorded only "Facebook Marketplace"; they are kept as recorded but no longer offered for new entries.
+export const legacyPlatforms = { 'Facebook Marketplace': 'Facebook Marketplace (local or shipping not recorded)' };
+export const platformLabel = (platform) => legacyPlatforms[platform] ?? platform;
+const platformAliases = { 'marketplace-local': 'Facebook Marketplace - local', 'marketplace-shipping': 'Facebook Marketplace - shipping' };
+export const normalizePlatform = (platform) => platformAliases[platform.trim().toLowerCase()] ?? platform.trim();
 export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc', 'Uncategorized'];
 export const costs = ['fees', 'shipping', 'item_cost', 'other'];
 

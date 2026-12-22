@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amountKnown, cents, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { amountKnown, cents, normalizePlatform, platformLabel, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -109,4 +109,12 @@ test('reuseByYear keeps year ranges whole and separates unknown quantities', () 
     { category: 'Clothing', sale_year: 2014, sale_year_end: 2015, quantity: 3 },
     { category: 'Clothing', sale_year: 2026, quantity: 1 }
   ]).map(({ year, items, unknown }) => [year, items, unknown]), [['2026', 1, 0], ['2025', 2, 1], ['2014–2015', 3, 0]]);
+});
+
+test('Marketplace platforms are normalized and legacy labels are kept but flagged', () => {
+  assert.equal(normalizePlatform(' Marketplace-Local '), 'Facebook Marketplace - local');
+  assert.equal(normalizePlatform('marketplace-shipping'), 'Facebook Marketplace - shipping');
+  assert.equal(normalizePlatform('Swap meet'), 'Swap meet');
+  assert.equal(platformLabel('Facebook Marketplace'), 'Facebook Marketplace (local or shipping not recorded)');
+  assert.equal(platformLabel('facebook group'), 'facebook group');
 });
