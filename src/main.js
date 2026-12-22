@@ -1,5 +1,5 @@
 import './style.css';
-import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totals, trend } from './sales.js';
+import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platforms, suggestCategory, totalCost, totals, trend } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -178,15 +178,14 @@ function renderSales() {
   const visible = $('review-only').checked ? review : matching;
   const result = totals(reports);
   const unknown = reports.filter((sale) => sale.quantity === null).length;
-  const payouts = reports.filter((sale) => sale.payout != null);
   const excluded = matching.length - reports.length;
-  $('gross').textContent = invalid ? '—' : money(result.gross, currency);
-  $('gross-summary').textContent = payouts.length ? `${money(payouts.reduce((sum, sale) => sum + sale.payout, 0), currency)} in payouts not counted as gross` : 'Before fees and costs';
+  $('average').textContent = invalid || !reports.length ? '—' : money(Math.round(result.net / reports.length), currency);
   $('net').textContent = invalid ? '—' : money(result.net, currency);
   $('net').classList.toggle('negative', result.net < 0);
   $('count').textContent = invalid ? '—' : String(reports.reduce((sum, sale) => sum + (sale.quantity ?? 0), 0));
   $('count').nextElementSibling.textContent = unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} without a quantity` : 'Matching your filters';
-  $('cost-summary').textContent = invalid ? 'After recorded fees and costs' : `After ${money(result.costs, currency)} in recorded costs${excluded ? `; ${excluded} unreviewed excluded` : ''}`;
+  $('cost-summary').textContent = [invalid || !result.costs ? 'From the sale amounts you entered' : `After ${money(result.costs, currency)} in older recorded costs`,
+    excluded ? `${excluded} unreviewed excluded` : ''].filter(Boolean).join('; ');
   $('sale-count').textContent = `${visible.length} sale${visible.length === 1 ? '' : 's'}${review.length ? ` · ${review.length} to review` : ''}`;
   $('sales-review-controls').hidden = !review.length && !$('review-only').checked && !$('include-unreviewed').checked;
   $('clothing-reused').textContent = invalid ? '—' : String(reports.reduce((sum, sale) =>
@@ -227,7 +226,7 @@ function renderSales() {
       if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
       if (sale.mine === false) details.push('Not mine');
       if (sale.purchase_id) details.push('Linked purchase');
-      if (sale.payout != null) details.push(`Recorded payout ${money(sale.payout, sale.currency)}`);
+      if (totalCost(sale)) details.push(`${money(totalCost(sale), sale.currency)} recorded costs subtracted`);
       if (sale.customer) details.push(`Customer: ${sale.customer}`);
       if (sale.notes) details.push(`Notes: ${sale.notes}`);
       if (sale.needs_review) details.push('Needs review');
@@ -362,7 +361,7 @@ function startEntry(type, record, linked) {
   saleField('currency').value = currency;
   saleField('mine').value = editing ? editing.mine === null ? '' : editing.mine ? 'yes' : 'no' : 'yes';
   saleField('gross').value = editing ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
-  saleField('amount_kind').value = editing?.payout != null ? 'payout' : 'gross';
+  saleField('amount_kind').value = editing && editing.payout == null ? 'gross' : 'payout';
   saleField('needs_review').checked = Boolean(editing?.needs_review);
   $('entry-review-label').hidden = !editing?.needs_review;
   updateAmountKind();
@@ -384,7 +383,7 @@ function startEntry(type, record, linked) {
   const alreadyLinked = editingPurchase && saleFor(editingPurchase.id);
   purchaseField('currency').disabled = Boolean(alreadyLinked);
   $('purchase-link-note').hidden = !alreadyLinked;
-  $('purchase-link-note').textContent = alreadyLinked ? `Linked to ${alreadyLinked.name}. Editing the cost updates that sale’s net earnings.` : '';
+  $('purchase-link-note').textContent = alreadyLinked ? `Linked to ${alreadyLinked.name}. Editing the cost updates that sale’s amount made.` : '';
   $('delete-purchase').hidden = !editingPurchase || Boolean(alreadyLinked);
   $('delete-sale').hidden = !editing;
   for (const form of [saleForm, purchaseForm]) {
@@ -424,9 +423,9 @@ function showArtFields() {
 }
 
 function updateAmountKind() {
-  const payout = saleField('amount_kind').value === 'payout';
-  $('entry-amount-label').textContent = payout ? 'Payout after platform fees' : 'Gross sale amount';
-  $('gross-help').textContent = payout ? 'What you received after platform fees.' : 'Amount before platform fees.';
+  $('gross-help').textContent = saleField('amount_kind').value === 'payout'
+    ? 'What you got for the item after any platform fees. This is not profit unless you subtract what you paid; you can note what you paid below.'
+    : 'This older entry was saved as a price before fees. Its recorded fees and costs are still subtracted.';
   showKeptCosts();
 }
 
@@ -441,7 +440,7 @@ function showKeptCosts() {
   const total = Object.values(keptCosts()).reduce((sum, value) => sum + value, 0);
   $('kept-costs').hidden = !total;
   $('kept-costs').textContent = total
-    ? `This sale keeps ${money(total, editing.currency)} in previously recorded costs, which still count toward net earnings.` : '';
+    ? `This sale keeps ${money(total, editing.currency)} in previously recorded costs, which are still subtracted from the amount made.` : '';
 }
 
 function refreshSuggestion(form) {
@@ -878,7 +877,6 @@ function wire() {
     if (working) event.preventDefault();
   });
   $('entry-type').onchange = switchEntry;
-  $('entry-amount-kind').onchange = updateAmountKind;
   saleField('ledger').onchange = showArtFields;
   $('sale-currency').onchange = () => refreshLinks();
   $('link-purchase').onchange = () => refreshLinks();
@@ -1027,7 +1025,7 @@ function wire() {
         listing_url: listingLink(values.get('listing_url')),
         sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, currency: values.get('currency'),
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
-        gross: payout ? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
+        gross: payout ? editing?.gross ?? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
         purchase_id: purchase?.id ?? null, ledger: values.get('ledger'),
         customer: values.get('customer').trim() || null, notes: values.get('notes').trim() || null,
         ...keptCosts()

@@ -77,13 +77,13 @@
           <p id="filter-note" class="fineprint" hidden></p>
         </section>
         <section class="metrics" aria-label="Sales totals">
-          <article class="metric"><p>Gross sales</p><strong id="gross">—</strong><small id="gross-summary">Before fees and costs</small></article>
-          <article class="metric featured"><p>Net earnings</p><strong id="net">—</strong><small id="cost-summary">After recorded fees and costs</small></article>
+          <article class="metric featured"><p>Amount made</p><strong id="net">—</strong><small id="cost-summary">From the sale amounts you entered</small></article>
+          <article class="metric"><p>Average per sale</p><strong id="average">—</strong><small>Matching your filters</small></article>
           <article class="metric"><p>Items sold</p><strong id="count">—</strong><small>Matching your filters</small></article>
         </section>
         <div class="reports">
           <section class="panel report" aria-labelledby="trend-title">
-            <div class="panel-heading"><div><p class="eyebrow">PERFORMANCE</p><h2 id="trend-title">Earnings over time</h2></div><span class="chart-key"><i></i>Net earnings</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">PERFORMANCE</p><h2 id="trend-title">Earnings over time</h2></div><span class="chart-key"><i></i>Amount made</span></div>
             <div id="trend" class="trend"></div>
           </section>
           <section class="panel report" aria-labelledby="category-title">
@@ -165,18 +165,14 @@
           <p id="sale-suggestion" class="fineprint" aria-live="polite"></p>
           <div id="art-fields" class="field-grid" hidden>
             <label>Customer name (optional)<input name="customer" maxlength="120" autocomplete="off"></label>
-            <label>Notes (optional)<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
           </div>
           <p id="unknown-date" class="fineprint" hidden></p>
           <label>Marketplace listing link (optional)<input name="listing_url" type="url" inputmode="url" maxlength="2048" placeholder="https://…" aria-describedby="listing-help"></label>
           <p id="listing-help" class="fineprint">Paste an HTTPS listing URL. The tracker will not connect to your marketplace account or fetch the listing.</p>
-          <fieldset id="entry-amount-kind">
-            <legend>Amount represents</legend>
-            <label class="checkbox"><input type="radio" name="amount_kind" value="gross" checked> Gross sale before fees</label>
-            <label class="checkbox"><input type="radio" name="amount_kind" value="payout"> Payout after fees</label>
-          </fieldset>
-          <label><span id="entry-amount-label">Gross sale amount</span><input name="gross" inputmode="decimal" maxlength="11" placeholder="0.00" required aria-describedby="gross-help"></label>
-          <p id="gross-help" class="fineprint">Amount before platform fees.</p>
+          <input type="hidden" name="amount_kind" value="payout">
+          <label>Amount you made<input name="gross" inputmode="decimal" maxlength="11" placeholder="0.00" required aria-describedby="gross-help"></label>
+          <p id="gross-help" class="fineprint">What you got for the item after any platform fees. This is not profit unless you subtract what you paid; you can note what you paid below.</p>
+          <label>Notes (optional)<textarea name="notes" rows="2" maxlength="1000" placeholder="e.g. Bought for $5"></textarea></label>
           <label class="checkbox" id="entry-review-label" hidden><input type="checkbox" name="needs_review"> Still needs review</label>
           <label>Link a clothing purchase (optional)<select id="link-purchase" name="purchase_id"></select></label>
           <p id="link-help" class="fineprint">Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.</p>
