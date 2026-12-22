@@ -35,6 +35,7 @@ create table if not exists public.sales (
   gross integer not null check (gross between 0 and 999999999),
   payout integer check (payout between 0 and 999999999),
   needs_review boolean not null default false,
+  ledger text not null default 'resale' check (ledger in ('resale', 'art')),
   fees integer not null default 0 check (fees between 0 and 999999999),
   shipping integer not null default 0 check (shipping between 0 and 999999999),
   item_cost integer not null default 0 check (item_cost between 0 and 999999999),
@@ -59,6 +60,8 @@ create table if not exists public.workbook_archives (
   unique (owner_id, checksum)
 );
 
+alter table public.sales add column if not exists ledger text not null default 'resale' check (ledger in ('resale', 'art'));
+
 create index if not exists sales_owner_date_idx on public.sales (owner_id, sold_on desc, id desc);
 create index if not exists purchases_owner_date_idx on public.purchases (owner_id, bought_on desc, id desc);
 alter table public.sales enable row level security;
@@ -68,9 +71,9 @@ revoke all on public.sales from public, anon, authenticated;
 revoke all on public.purchases from public, anon, authenticated;
 revoke all on public.workbook_archives from public, anon, authenticated;
 grant select, delete on public.sales to authenticated;
-grant insert (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, import_key, currency, gross, payout, needs_review, fees, shipping, item_cost, purchase_id, other, photo)
+grant insert (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, import_key, currency, gross, payout, needs_review, ledger, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
-grant update (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, currency, gross, payout, needs_review, fees, shipping, item_cost, purchase_id, other, photo)
+grant update (name, platform, description, category, sold_on, listing_url, sale_year, quantity, mine, currency, gross, payout, needs_review, ledger, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
 grant select, delete on public.purchases to authenticated;
 grant insert (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review, import_key) on public.purchases to authenticated;

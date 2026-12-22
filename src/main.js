@@ -17,6 +17,8 @@ const purchaseField = (name) => purchaseForm.elements.namedItem(name);
 const manualCategories = new WeakSet();
 let store;
 let sales = [];
+let allSales = [];
+let ledgerView = 'resale';
 let purchases = [];
 let user;
 let snapshot = 0;
@@ -70,7 +72,7 @@ function selectOptions(element, options, value = element.value) {
 const sortLabels = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
 const textOptions = (values) => values.map((value) => [value, value]);
 const purchaseFor = (id) => purchases.find((purchase) => purchase.id === id);
-const saleFor = (id) => sales.find((sale) => sale.purchase_id === id);
+const saleFor = (id) => allSales.find((sale) => sale.purchase_id === id);
 const yearLabel = (record) => `${record.sale_year} · date unknown`;
 const purchaseDate = (row) => row.bought_on ? dateLabel(row.bought_on) : `${row.purchase_year} · date unknown`;
 let shownSales = [];
@@ -109,13 +111,16 @@ function renderChoices() {
   $('category-options').replaceChildren(...sortLabels([...categories, ...categoryNames, ...purchases.map((row) => row.category)]).map((value) => new Option(value)));
 }
 
+const inView = (sale) => (sale.ledger ?? 'resale') === ledgerView;
+
 function showTab(tab) {
   currentTab = tab;
-  $('sales-view').hidden = tab !== 'sales';
+  if (tab !== 'purchases') ledgerView = tab === 'art' ? 'art' : 'resale';
+  sales = allSales.filter(inView);
+  $('sales-view').hidden = tab === 'purchases';
   $('purchases-view').hidden = tab !== 'purchases';
-  $('sales-tab').setAttribute('aria-pressed', String(tab === 'sales'));
-  $('purchases-tab').setAttribute('aria-pressed', String(tab === 'purchases'));
-  $('import-workbook').hidden = tab !== 'sales';
+  for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
+  $('import-workbook').hidden = tab === 'purchases';
 }
 
 function ledgerRow(title, details, amount, actions, negative = false) {
@@ -263,7 +268,8 @@ async function reload(message = '') {
   try {
     const [loadedSales, loadedPurchases] = await Promise.all([store.list(), store.listPurchases()]);
     if (version !== snapshot) return;
-    sales = loadedSales;
+    allSales = loadedSales;
+    sales = allSales.filter(inView);
     purchases = loadedPurchases;
     render();
     announce('status', message);
@@ -286,9 +292,11 @@ function updateMode(next) {
   loading = false;
   working = false;
   for (const dialog of [entry, imports, photoDialog]) dialog.close();
+  allSales = [];
   sales = [];
   purchases = [];
   showTab('sales');
+  $('password-form').hidden = !user || store.local;
   $('dashboard').hidden = !user;
   $('login').hidden = Boolean(user);
   $('refresh').hidden = !user;
@@ -339,6 +347,7 @@ function startEntry(type, record, linked) {
   saleField('name').value = editing?.name ?? linked?.name ?? '';
   saleField('description').value = editing?.description ?? linked?.description ?? '';
   saleField('platform').value = editing?.platform ?? '';
+  saleField('ledger').value = editing?.ledger ?? ledgerView;
   saleField('category').value = editing?.category ?? linked?.category ?? '';
   saleField('listing_url').value = editing?.listing_url ?? '';
   saleField('sold_on').value = sold;
@@ -686,6 +695,7 @@ function mapperType() {
   $('map-platform-col-label').hidden = purchase;
   $('map-quantity-label').hidden = purchase;
   $('map-kind-label').hidden = purchase;
+  $('map-ledger-label').hidden = purchase;
   resetMapping();
 }
 
@@ -723,7 +733,7 @@ async function previewMapping() {
       platform: $('map-platform').value.trim(), platformCol: letters('map-platform-col'), quantityCol: letters('map-quantity'),
       year: wholeNumber('map-year'), yearCol: letters('map-year-col'), dateCol: letters('map-date-col'),
       category: $('map-category').value.trim(), startRow: wholeNumber('map-start'), endRow: wholeNumber('map-end'),
-      amountKind: $('map-kind').value, skipZero: $('map-skip-zero').checked
+      amountKind: $('map-kind').value, skipZero: $('map-skip-zero').checked, ledger: $('map-ledger').value
     };
     const result = mapSheet(workbook, mapping);
     const currency = $('map-currency').value;
@@ -745,7 +755,7 @@ async function previewMapping() {
 async function saveMapping() {
   if (!mapped?.records.length || working) return;
   const { records, mapping, currency } = mapped;
-  const rows = records.map((row) => ({ ...row, currency }));
+  const rows = records.map((row) => ({ ...row, currency, ...(mapping.type === 'sale' ? { ledger: mapping.ledger } : {}) }));
   working = true;
   $('map-save').disabled = true;
   try {
@@ -836,9 +846,10 @@ function wire() {
   for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
-  $('sales-tab').onclick = () => showTab('sales');
+  $('sales-tab').onclick = () => { showTab('sales'); render(); };
   $('purchases-tab').onclick = () => showTab('purchases');
-  $('add-sale').onclick = () => currentTab === 'sales' ? openSale() : openPurchase();
+  $('add-sale').onclick = () => currentTab === 'purchases' ? openPurchase() : openSale();
+  $('art-tab').onclick = () => { showTab('art'); render(); };
   $('add-purchase').onclick = () => openPurchase();
   $('close-sale').onclick = () => entry.close();
   $('close-photo').onclick = () => photoDialog.close();
@@ -906,6 +917,21 @@ function wire() {
     } finally {
       if (captcha) void captcha.then((widget) => widget.reset(), () => {});
       for (const control of controls) control.disabled = false;
+    }
+  };
+  $('password-form').onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    try {
+      await store.updatePassword(form.elements.password.value);
+      form.reset();
+      announce('data-status', 'Password changed. Use the new password next time you sign in.');
+    } catch (error) {
+      announce('data-status', error.message, true);
+    } finally {
+      submit.disabled = false;
     }
   };
   $('reset-form').onsubmit = async (event) => {
@@ -992,7 +1018,7 @@ function wire() {
         sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, currency: values.get('currency'),
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
         gross: payout ? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
-        purchase_id: purchase?.id ?? null,
+        purchase_id: purchase?.id ?? null, ledger: values.get('ledger'),
         ...keptCosts()
       };
       if (photoValue !== undefined) record.photo = photoValue;

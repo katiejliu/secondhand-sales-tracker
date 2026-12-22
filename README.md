@@ -8,6 +8,8 @@ Secondhand is a mobile-friendly ledger for marketplace sales and clothing purcha
 
 Anyone can create a free account there with an email and a password. The app adds no password rules; Supabase itself requires at least 6 characters. Each account starts blank, and its sales, purchases, photos and workbook archives are readable only by that account (Supabase row-level security). Sign in with the same account on your phone and computer to sync. Accounts are created immediately without a confirmation email, because Supabase's built-in email only reaches the project's own team: addresses aren't verified, and **password reset emails only work for the project owner** until a custom SMTP provider is configured (see "Optional: open registration" below). There is no CAPTCHA; Supabase's built-in auth rate limits are the only abuse protection.
 
+Sales can be tracked in two separate views with their own totals: **Sales** (resale) and **Paintings & ornaments**. Choose the view with **Track in** when adding a sale or mapping a sheet; you can move a sale later by editing it. Signed-in users can change their password under **Backup and accounts**.
+
 If you used the earlier browser-only version of the site, your records are still in that browser. Sign in, open **Backup and accounts**, and choose **Move this browser's records into my account**. Duplicates are skipped and nothing is deleted from the browser.
 
 ## Try it locally without an account

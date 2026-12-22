@@ -3,7 +3,7 @@ import { localDate } from './sales.js';
 
 const demoKey = 'secondhand-fictional-demo-v1';
 const purchaseKey = 'secondhand-fictional-purchases-v1';
-const fields = 'id,name,description,platform,category,sold_on,listing_url,sale_year,quantity,mine,currency,gross,payout,needs_review,fees,shipping,item_cost,purchase_id,other,has_photo';
+const fields = 'id,name,description,platform,category,sold_on,listing_url,sale_year,quantity,mine,currency,gross,payout,needs_review,ledger,fees,shipping,item_cost,purchase_id,other,has_photo';
 const pageSize = 250;
 
 function demoSales() {
