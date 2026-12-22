@@ -1,0 +1,925 @@
+import './style.css';
+import { categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, platforms, suggestCategory, totals, trend } from './sales.js';
+import { openStore } from './store.js';
+import { compressPhoto } from './photo.js';
+import { loadCaptcha } from './captcha.js';
+
+const $ = (id) => document.getElementById(id);
+const saleForm = $('sale-form');
+const purchaseForm = $('purchase-form');
+const importForm = $('import-form');
+const entry = $('sale-dialog');
+const imports = $('import-dialog');
+const photoDialog = $('view-photo');
+const saleField = (name) => saleForm.elements.namedItem(name);
+const purchaseField = (name) => purchaseForm.elements.namedItem(name);
+const manualCategories = new WeakSet();
+let store;
+let sales = [];
+let purchases = [];
+let user;
+let snapshot = 0;
+let loading = false;
+let working = false;
+let recovering = false;
+let captcha;
+const publicSignup = import.meta.env.VITE_PUBLIC_SIGNUP === 'true';
+const captchaKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+let editing;
+let editingPurchase;
+let photoValue;
+let photoTask = 0;
+let photoBusy = false;
+let importTask = 0;
+let workbook;
+let workbookFile;
+let archiveItems = [];
+let reviewPage = 0;
+let currentTab = 'sales';
+const pageLength = 30;
+let salePage = 0;
+let purchasePage = 0;
+
+function node(tag, label, className) {
+  const element = document.createElement(tag);
+  if (label !== undefined) element.textContent = label;
+  if (className) element.className = className;
+  return element;
+}
+
+function button(text, action, className = 'button subtle') {
+  const control = node('button', text, className);
+  control.type = 'button';
+  control.addEventListener('click', action);
+  return control;
+}
+
+function announce(id, message = '', error = false) {
+  const control = $(id);
+  control.textContent = message;
+  control.hidden = !message;
+  control.classList.toggle('error', error);
+}
+
+function selectOptions(element, options, value = element.value) {
+  element.replaceChildren(...options.map(([key, title]) => new Option(title, key)));
+  if (options.some(([key]) => key === value)) element.value = value;
+}
+
+const sortLabels = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+const textOptions = (values) => values.map((value) => [value, value]);
+const purchaseFor = (id) => purchases.find((purchase) => purchase.id === id);
+const saleFor = (id) => sales.find((sale) => sale.purchase_id === id);
+const yearLabel = (record) => `${record.sale_year} · date unknown`;
+const dateLabel = (date) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(year, month - 1, day));
+};
+
+function chartRow(label, amount, reference, currency) {
+  const bar = node('span', undefined, 'bar');
+  bar.setAttribute('aria-hidden', 'true');
+  const fill = node('i', undefined, amount < 0 ? 'negative-bar' : '');
+  fill.style.width = `${Math.abs(amount) / Math.max(1, reference) * 100}%`;
+  bar.append(fill);
+  const row = node('div', undefined, 'chart-row');
+  const formatted = node('strong', money(amount, currency), amount < 0 ? 'negative' : '');
+  row.append(node('span', label, 'row-label'), bar, formatted);
+  return row;
+}
+
+function renderReport(id, values, currency, empty) {
+  const max = values.reduce((highest, [, value]) => Math.max(highest, Math.abs(value)), 0);
+  $(id).replaceChildren(...(values.length
+    ? values.map(([label, amount]) => chartRow(label, amount, max, currency))
+    : [node('p', empty, 'empty')]));
+}
+
+function renderChoices() {
+  const platformNames = sortLabels(sales.map((sale) => sale.platform));
+  const categoryNames = sortLabels(sales.map((sale) => sale.category));
+  selectOptions($('platform-filter'), [['', 'All platforms'], ...textOptions(platformNames)]);
+  selectOptions($('category-filter'), [['', 'All categories'], ...textOptions(categoryNames)]);
+  $('platforms').replaceChildren(...sortLabels([...platforms, ...platformNames]).map((value) => new Option(value)));
+  $('category-options').replaceChildren(...sortLabels([...categories, ...categoryNames, ...purchases.map((row) => row.category)]).map((value) => new Option(value)));
+}
+
+function showTab(tab) {
+  currentTab = tab;
+  $('sales-view').hidden = tab !== 'sales';
+  $('purchases-view').hidden = tab !== 'purchases';
+  $('sales-tab').setAttribute('aria-pressed', String(tab === 'sales'));
+  $('purchases-tab').setAttribute('aria-pressed', String(tab === 'purchases'));
+  $('import-workbook').hidden = tab !== 'sales';
+}
+
+function ledgerRow(title, details, amount, actions, negative = false) {
+  const identity = node('div', undefined, 'item-identity');
+  identity.append(node('strong', title), node('small', details));
+  const controls = node('div', undefined, 'row-actions');
+  controls.append(...actions);
+  const row = node('article', undefined, 'ledger-row');
+  row.append(identity, node('strong', amount, negative ? 'negative' : ''), controls);
+  return row;
+}
+
+function showPage(target, rows, page, setPage, render, empty, buildRow) {
+  if (!rows.length) {
+    target.replaceChildren(node('p', empty, 'empty'));
+    return;
+  }
+  const pages = Math.ceil(rows.length / pageLength);
+  const index = Math.min(page, pages - 1);
+  setPage(index);
+  target.replaceChildren(...rows.slice(index * pageLength, (index + 1) * pageLength).map(buildRow));
+  if (pages <= 1) return;
+  const nav = node('div', undefined, 'pagination');
+  const move = (offset, id) => {
+    setPage(index + offset);
+    render();
+    target.querySelector(`[data-page="${id}"]:not(:disabled)`)?.focus();
+    if (!target.contains(document.activeElement)) target.querySelector('button:not(:disabled)')?.focus();
+  };
+  const previous = button('Previous', () => move(-1, 'previous'));
+  const next = button('Next', () => move(1, 'next'));
+  previous.dataset.page = 'previous';
+  next.dataset.page = 'next';
+  previous.disabled = index === 0;
+  next.disabled = index + 1 === pages;
+  nav.append(previous, node('span', `Page ${index + 1} of ${pages}`), next);
+  target.append(nav);
+}
+
+function renderSales() {
+  const period = $('period').value;
+  const currency = $('currency-filter').value;
+  const [start, end] = dateRange(period, $('from').value, $('through').value);
+  $('date-filters').hidden = period !== 'custom';
+  const invalid = start && end && start > end;
+  announce('filter-note', invalid ? 'The start date must be on or before the end date.'
+    : period === 'custom' ? 'Dates are inclusive. Year-only rows count only when the full year is included.'
+      : 'Amounts are shown in one currency at a time. Year-only imports appear in full-year or all-time reports.', invalid);
+  const matching = invalid ? [] : filterSales(sales, {
+    start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency
+  }).map((sale) => ({ ...sale, linked_cost: purchaseFor(sale.purchase_id)?.cost }))
+    .sort((a, b) => b.sale_year - a.sale_year || (b.sold_on ?? '').localeCompare(a.sold_on ?? '') || a.name.localeCompare(b.name));
+  const review = matching.filter((sale) => sale.needs_review);
+  const reports = $('include-unreviewed').checked ? matching : matching.filter((sale) => !sale.needs_review);
+  const visible = $('review-only').checked ? review : matching;
+  const result = totals(reports);
+  const unknown = reports.filter((sale) => sale.quantity === null).length;
+  const payouts = reports.filter((sale) => sale.payout != null);
+  const excluded = matching.length - reports.length;
+  $('gross').textContent = invalid ? '—' : money(result.gross, currency);
+  $('gross-summary').textContent = payouts.length ? `${money(payouts.reduce((sum, sale) => sum + sale.payout, 0), currency)} in payouts not counted as gross` : 'Before fees and costs';
+  $('net').textContent = invalid ? '—' : money(result.net, currency);
+  $('net').classList.toggle('negative', result.net < 0);
+  $('count').textContent = invalid ? '—' : String(reports.reduce((sum, sale) => sum + (sale.quantity ?? 0), 0));
+  $('count').nextElementSibling.textContent = unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} without a quantity` : 'Matching your filters';
+  $('cost-summary').textContent = invalid ? 'After recorded fees and costs' : `After ${money(result.costs, currency)} in recorded costs${excluded ? `; ${excluded} unreviewed excluded` : ''}`;
+  $('sale-count').textContent = `${visible.length} sale${visible.length === 1 ? '' : 's'}${review.length ? ` · ${review.length} to review` : ''}`;
+  $('sales-review-controls').hidden = !review.length && !$('review-only').checked && !$('include-unreviewed').checked;
+  $('clothing-reused').textContent = invalid ? '—' : String(reports.reduce((sum, sale) =>
+    sum + (sale.category.toLowerCase() === 'clothing' ? (sale.quantity ?? 0) : 0), 0));
+  $('purchases-resold').textContent = invalid ? '—' : String(reports.filter((sale) => sale.purchase_id).length);
+
+  const months = reports.length ? trend(reports, start, end).map(([month, value]) => {
+    const [year, part] = month.split('-');
+    const label = part === 'unknown' ? `${year} · date unknown`
+      : new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' }).format(new Date(Number(year), Number(part) - 1, 1));
+    return [label, value];
+  }) : [];
+  renderReport('trend', months, currency, 'No sales to chart for these filters.');
+
+  const summaries = new Map();
+  for (const sale of reports) summaries.set(sale.category, (summaries.get(sale.category) ?? 0) + earnings(sale));
+  renderReport('categories', [...summaries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), currency,
+    'Category earnings appear here as you log sales.');
+
+  showPage($('sales'), visible, salePage, (index) => { salePage = index; }, renderSales,
+    sales.length ? 'No sales match these filters.' : 'No sales yet. Use Add entry to log your first sale.', (sale) => {
+      const actions = [button('Edit', () => openSale(sale))];
+      if (sale.has_photo) actions.unshift(button('Photo', () => viewPhoto(sale)));
+      if (sale.listing_url) {
+        try {
+          const link = node('a', 'Listing', 'button subtle');
+          link.href = listingLink(sale.listing_url);
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.setAttribute('aria-label', `Open listing for ${sale.name} (new tab)`);
+          actions.unshift(link);
+        } catch (error) {
+          actions.unshift(node('span', `Invalid listing link. ${error.message}`, 'fineprint'));
+        }
+      }
+      const details = [sale.platform, sale.category, sale.sold_on ? dateLabel(sale.sold_on) : yearLabel(sale)];
+      if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
+      if (sale.mine === false) details.push('Not mine');
+      if (sale.purchase_id) details.push('Linked purchase');
+      if (sale.payout != null) details.push(`Recorded payout ${money(sale.payout, sale.currency)}`);
+      if (sale.needs_review) details.push('Needs review');
+      return ledgerRow(sale.name, details.join(' · '), money(earnings(sale), sale.currency), actions, earnings(sale) < 0);
+    });
+}
+
+function renderPurchases() {
+  const spending = new Map();
+  for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + row.cost);
+  $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
+    node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
+  const ordered = [...purchases].sort((a, b) => b.bought_on.localeCompare(a.bought_on) || a.name.localeCompare(b.name));
+  showPage($('purchases'), ordered, purchasePage, (index) => { purchasePage = index; }, renderPurchases,
+    'No clothing purchases yet. Add one to start tracking your spending.', (purchase) => {
+      const linked = saleFor(purchase.id);
+      const actions = [button('Edit', () => openPurchase(purchase)),
+        linked ? button('View sale', () => openSale(linked)) : button('Resell', () => openSale(null, purchase))];
+      const details = [purchase.source, purchase.category, dateLabel(purchase.bought_on), linked ? 'Resold' : 'Not linked'];
+      return ledgerRow(purchase.name, details.join(' · '), money(purchase.cost, purchase.currency), actions);
+    });
+}
+
+function render() {
+  renderChoices();
+  renderSales();
+  renderPurchases();
+}
+
+async function reload(message = '') {
+  if (!user || loading) return;
+  const version = snapshot;
+  loading = true;
+  $('refresh').disabled = true;
+  try {
+    const [loadedSales, loadedPurchases] = await Promise.all([store.list(), store.listPurchases()]);
+    if (version !== snapshot) return;
+    sales = loadedSales;
+    purchases = loadedPurchases;
+    render();
+    announce('status', message);
+  } catch (error) {
+    if (version === snapshot) {
+      announce('status', `${message ? `${message} ` : ''}Could not load the latest data. ${error.message}`, true);
+    }
+  } finally {
+    if (version === snapshot) {
+      loading = false;
+      $('refresh').disabled = false;
+    }
+  }
+}
+
+function updateMode(next) {
+  if (next === user) return;
+  user = next;
+  snapshot++;
+  loading = false;
+  working = false;
+  for (const dialog of [entry, imports, photoDialog]) dialog.close();
+  sales = [];
+  purchases = [];
+  showTab('sales');
+  $('dashboard').hidden = !user;
+  $('login').hidden = Boolean(user);
+  $('refresh').hidden = !user;
+  $('sign-out').hidden = !user || store.local;
+  $('mode').hidden = !user;
+  $('mode').textContent = store.demo ? 'Local demo' : store.local ? 'Private local' : 'Private sync';
+  announce('status');
+  render();
+  if (user) void reload();
+}
+
+function showRecovery() {
+  recovering = true;
+  updateMode(null);
+  $('login').hidden = false;
+  $('login-form').hidden = true;
+  $('reset-form').hidden = false;
+  $('login-title').textContent = 'Reset your password.';
+  announce('status', 'Choose a new password with at least 12 characters.');
+}
+
+function closeRecovery() {
+  recovering = false;
+  $('reset-form').reset();
+  $('reset-form').hidden = true;
+  $('login-form').hidden = false;
+  $('login-title').textContent = 'Welcome back.';
+}
+
+function startEntry(type, record, linked) {
+  if (loading || working) return;
+  editing = type === 'sale' ? record : null;
+  editingPurchase = type === 'purchase' ? record : null;
+  saleForm.reset();
+  purchaseForm.reset();
+  photoValue = undefined;
+  photoTask++;
+  setPhotoBusy(false);
+  showPhoto();
+  announce('sale-message');
+  $('delete-confirm').hidden = true;
+  $('delete-purchase-confirm').hidden = true;
+  $('entry-type').value = type;
+  $('entry-type-label').hidden = Boolean(record || linked);
+  const currency = record?.currency ?? linked?.currency ?? $('currency-filter').value;
+  const sold = record?.sold_on ?? (editing ? '' : localDate());
+  saleField('name').value = editing?.name ?? linked?.name ?? '';
+  saleField('description').value = editing?.description ?? linked?.description ?? '';
+  saleField('platform').value = editing?.platform ?? '';
+  saleField('category').value = editing?.category ?? linked?.category ?? '';
+  saleField('listing_url').value = editing?.listing_url ?? '';
+  saleField('sold_on').value = sold;
+  saleField('sold_on').required = Boolean(sold);
+  saleField('quantity').value = editing ? (editing.quantity ?? '') : 1;
+  saleField('quantity').required = !editing || editing.quantity !== null;
+  saleField('currency').value = currency;
+  saleField('mine').value = editing ? editing.mine === null ? '' : editing.mine ? 'yes' : 'no' : 'yes';
+  saleField('gross').value = editing ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
+  saleField('amount_kind').value = editing?.payout != null ? 'payout' : 'gross';
+  saleField('needs_review').checked = Boolean(editing?.needs_review);
+  $('entry-review-label').hidden = !editing?.needs_review;
+  updateAmountKind();
+  for (const key of costs) saleField(key).value = editing?.[key] ? (editing[key] / 100).toFixed(2) : '';
+  $('unknown-date').hidden = !editing || Boolean(editing.sold_on);
+  $('unknown-date').textContent = editing ? `This import is year-only (${editing.sale_year}). You can add the actual sale date.` : '';
+
+  purchaseField('name').value = editingPurchase?.name ?? '';
+  purchaseField('description').value = editingPurchase?.description ?? '';
+  purchaseField('source').value = editingPurchase?.source ?? '';
+  purchaseField('category').value = editingPurchase?.category ?? '';
+  purchaseField('bought_on').value = editingPurchase?.bought_on ?? localDate();
+  purchaseField('currency').value = currency;
+  purchaseField('cost').value = editingPurchase ? (editingPurchase.cost / 100).toFixed(2) : '';
+  const alreadyLinked = editingPurchase && saleFor(editingPurchase.id);
+  purchaseField('currency').disabled = Boolean(alreadyLinked);
+  $('purchase-link-note').hidden = !alreadyLinked;
+  $('purchase-link-note').textContent = alreadyLinked ? `Linked to ${alreadyLinked.name}. Editing the cost updates that sale’s net earnings.` : '';
+  $('delete-purchase').hidden = !editingPurchase || Boolean(alreadyLinked);
+  $('delete-sale').hidden = !editing;
+  for (const form of [saleForm, purchaseForm]) {
+    manualCategories.delete(form);
+    if (form.elements.category.value) manualCategories.add(form);
+    refreshSuggestion(form);
+  }
+  refreshLinks(editing?.purchase_id ?? linked?.id ?? '');
+  switchEntry();
+  entry.showModal();
+  if (editing?.has_photo) {
+    const task = photoTask;
+    setPhotoBusy(true);
+    store.photo(editing.id).then((value) => {
+      if (task === photoTask) showPhoto(value);
+    }).catch((error) => {
+      if (task === photoTask) announce('sale-message', `Could not load the existing photo. It will be kept unless you replace it. ${error.message}`, true);
+    }).finally(() => {
+      if (task === photoTask) setPhotoBusy(false);
+    });
+  }
+}
+
+const openSale = (sale, linked) => startEntry('sale', sale, linked);
+const openPurchase = (purchase) => startEntry('purchase', purchase);
+
+function switchEntry() {
+  const sale = $('entry-type').value === 'sale';
+  $('sale-title').textContent = editing ? 'Edit sale' : editingPurchase ? 'Edit purchase' : 'Add entry';
+  saleForm.hidden = !sale;
+  purchaseForm.hidden = sale;
+  announce('sale-message');
+}
+
+function updateAmountKind() {
+  const payout = saleField('amount_kind').value === 'payout';
+  saleField('fees').disabled = payout;
+  $('entry-amount-label').textContent = payout ? 'Payout after platform fees' : 'Gross sale amount';
+  $('gross-help').textContent = payout
+    ? 'Already-deducted fees are not counted again. Record only costs you still paid out of that payout.'
+    : 'Amount before fees and costs. Include any shipping paid to you if you record your shipping cost below.';
+}
+
+function refreshSuggestion(form) {
+  const field = form.elements.category;
+  const label = form === saleForm ? 'sale-suggestion' : 'purchase-suggestion';
+  const reference = `${form.elements.namedItem('name').value} ${form.elements.description.value}`.trim();
+  const suggestion = suggestCategory(reference);
+  if (manualCategories.has(form)) {
+    announce(label, 'Keeping your chosen category. Clear it to use suggestions again.');
+  } else {
+    field.value = suggestion ?? '';
+    announce(label, suggestion ? `Suggested: ${suggestion}. Choose another category or type your own.` :
+      reference ? 'No clear category match. Choose a category or type your own.' : 'Enter an item name or description for a category suggestion.');
+  }
+}
+
+function refreshLinks(selected = $('link-purchase').value) {
+  const choices = purchases.filter((purchase) => purchase.currency === saleField('currency').value &&
+    (!saleFor(purchase.id) || saleFor(purchase.id)?.id === editing?.id));
+  selectOptions($('link-purchase'), [['', 'No linked purchase'], ...choices.map((purchase) =>
+    [purchase.id, `${purchase.name} · ${dateLabel(purchase.bought_on)} · ${money(purchase.cost, purchase.currency)}`])], selected);
+  const linked = purchaseFor($('link-purchase').value);
+  saleField('item_cost').disabled = Boolean(linked);
+  $('link-help').textContent = linked
+    ? `${money(linked.cost, linked.currency)} purchase cost will replace any manually entered original item cost. Linked sales are for one item.`
+    : 'Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.';
+}
+
+function showPhoto(photo) {
+  $('photo-controls').hidden = !photo;
+  if (photo) $('photo-preview').src = photo;
+  else $('photo-preview').removeAttribute('src');
+}
+
+function setPhotoBusy(busy) {
+  photoBusy = busy;
+  $('save-sale').disabled = busy || working;
+}
+
+async function viewPhoto(sale) {
+  const version = snapshot;
+  $('view-photo-title').textContent = sale.name;
+  $('view-photo-image').hidden = true;
+  $('view-photo-image').removeAttribute('src');
+  announce('view-photo-message', 'Loading photo…');
+  photoDialog.showModal();
+  const opened = photoDialog;
+  const marker = Symbol();
+  opened.photoMarker = marker;
+  try {
+    const photo = await store.photo(sale.id);
+    if (!opened.open || version !== snapshot || opened.photoMarker !== marker) return;
+    if (!photo) throw new Error('This sale no longer has a photo.');
+    $('view-photo-image').src = photo;
+    $('view-photo-image').alt = `Photo of ${sale.name}`;
+    $('view-photo-image').hidden = false;
+    announce('view-photo-message');
+  } catch (error) {
+    if (opened.open && version === snapshot && opened.photoMarker === marker) announce('view-photo-message', error.message, true);
+  }
+}
+
+function clean(value, label) {
+  const result = value.trim();
+  if (!result) throw new Error(`Enter ${label}.`);
+  return result;
+}
+
+async function mutate(action, message, dialog, errorId) {
+  if (working) return;
+  const version = snapshot;
+  working = true;
+  const controls = [...dialog.querySelectorAll('input, select, button')].map((control) => [control, control.disabled]);
+  for (const [control] of controls) control.disabled = true;
+  try {
+    const result = await action();
+    if (version !== snapshot) return;
+    dialog.close();
+    await reload(typeof message === 'function' ? message(result) : message);
+  } catch (error) {
+    if (version === snapshot) announce(errorId, error.message, true);
+  } finally {
+    for (const [control, disabled] of controls) control.disabled = disabled;
+    if (version === snapshot) working = false;
+  }
+}
+
+function reportImport() {
+  const isCsv = workbook?.kind === 'csv';
+  $('import-currency-label').hidden = Boolean(isCsv);
+  $('import-currency').required = Boolean(workbook && !isCsv);
+  $('import-all-label').hidden = Boolean(isCsv);
+  $('import-description-label').hidden = Boolean(isCsv);
+  $('import-amount-label').hidden = Boolean(isCsv);
+  $('import-confirm').textContent = isCsv ? 'These are gross totals per sale, not per-item amounts or payouts after fees.'
+    : 'I have reviewed the selected currency and amount type. These are row totals, not per-item amounts.';
+  const rows = workbook?.records.filter((row) => isCsv || $('import-all').checked || row.mine)
+    .map(({ sourceDescription, ...row }) => {
+      if (isCsv || !$('import-description').checked || !sourceDescription || sourceDescription.length > 1000) return row;
+      const suggestion = suggestCategory(sourceDescription);
+      return {
+        ...row, description: sourceDescription,
+        category: row.category === 'Uncategorized' && suggestion && suggestion !== 'Clothing' ? suggestion : row.category
+      };
+    }) ?? [];
+  const uncategorized = rows.filter((row) => row.category === 'Uncategorized').length;
+  const longDescriptions = workbook?.records.filter((row) =>
+    (row.mine || $('import-all').checked) && row.sourceDescription?.length > 1000).length ?? 0;
+  const linkedText = !workbook ? '' : isCsv
+    ? `${rows.length} valid sales. ${workbook.invalid} invalid records excluded. ${workbook.invalidRows.slice(0, 5).join(' ')}${workbook.invalid > 5 ? ' Only the first five errors are shown.' : ''}`
+    : (workbook.importedSheets.length ? `Found ${rows.length} eligible sales in ${workbook.importedSheets.join(' and ')}. ` : 'No sheets matched the sales layout. ') +
+    `${workbook.records.length - rows.length} not-mine rows excluded; ${workbook.invalid} invalid rows skipped. ` +
+    `Not counted as sales (${workbook.skipped.length} sheets): ${workbook.skipped.join(', ') || 'none'}. ` +
+    'Imported workbook amounts are flagged for review and excluded from reports by default. Verify any payout/gross exceptions and missing dates or quantities.';
+  announce('import-summary', linkedText ? `${linkedText} ${uncategorized} sales will stay Uncategorized for review.${
+    !isCsv && $('import-description').checked && longDescriptions ? ` ${longDescriptions} overlength descriptions will stay in the original workbook only.` : ''}` : '');
+  $('save-import').disabled = !rows.length;
+  return rows;
+}
+
+function renderReview() {
+  const sheet = workbook?.sheets[Number($('workbook-sheet').value)];
+  if (!sheet) {
+    $('review-rows').replaceChildren(node('p', 'No worksheet preview available.', 'empty'));
+    return;
+  }
+  showPage($('review-rows'), sheet.rawRows, reviewPage, (index) => { reviewPage = index; }, renderReview,
+    'No populated rows were found.', (record) => {
+      const row = node('article', undefined, 'review-row');
+      row.append(node('strong', `Row ${record.rowNumber}`));
+      const values = node('div', undefined, 'review-cells');
+      for (const cell of record.cells) {
+        const formula = cell.formula ? ` (formula: =${cell.formula})` : '';
+        values.append(node('span', `${cell.key}: ${cell.value ?? '[no cached value]'}${formula}`));
+      }
+      row.append(values);
+      return row;
+    });
+}
+
+function renderArchives() {
+  $('archive-list').replaceChildren(...archiveItems.map((item) => {
+    const row = node('article', undefined, 'archive-row');
+    const name = node('div', undefined, 'item-identity');
+    name.append(node('strong', item.filename), node('small', new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.created_at))));
+    const controls = node('div', undefined, 'row-actions');
+    const remove = button('Remove copy', () => {
+      controls.replaceChildren(button('Keep copy', renderArchives), button('Delete archived copy', () =>
+        archiveAction(() => store.removeArchive(item.id), 'Archived copy removed. Sales and the original file were not changed.'), 'button danger'));
+      controls.firstElementChild.focus();
+    });
+    controls.append(button('Review', async () => {
+      try {
+        const { archiveFile } = await import('./workbook.js');
+        await previewWorkbook(archiveFile(await store.readArchive(item.id)));
+        if (imports.open) $('workbook-review').open = true;
+      } catch (error) {
+        if (imports.open) announce('archive-status', error.message, true);
+      }
+    }), button('Download', async () => {
+      try {
+        const { archiveFile } = await import('./workbook.js');
+        const file = archiveFile(await store.readArchive(item.id));
+        if (!imports.open) return;
+        const url = URL.createObjectURL(file);
+        const link = node('a');
+        link.href = url;
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        if (imports.open) announce('archive-status', error.message, true);
+      }
+    }), remove);
+    row.append(name, controls);
+    return row;
+  }));
+}
+
+async function loadArchives() {
+  const version = snapshot;
+  const records = await store.listArchives();
+  if (version !== snapshot || !imports.open) return;
+  archiveItems = records;
+  renderArchives();
+}
+
+async function archiveAction(action, message) {
+  if (working) return;
+  const version = snapshot;
+  working = true;
+  const controls = [...imports.querySelectorAll('button, input, select')].filter((control) => !control.disabled);
+  for (const control of controls) control.disabled = true;
+  try {
+    const result = await action();
+    if (version !== snapshot) return;
+    announce('archive-status', typeof message === 'function' ? message(result) : message);
+    try {
+      await loadArchives();
+    } catch (error) {
+      if (version === snapshot) announce('archive-status', `The change was saved, but the archive list could not refresh. ${error.message}`, true);
+    }
+  } catch (error) {
+    if (version === snapshot) announce('archive-status', error.message, true);
+  } finally {
+    for (const control of controls) control.disabled = false;
+    if (version === snapshot) working = false;
+  }
+}
+
+async function previewWorkbook(file) {
+  const task = ++importTask;
+  workbook = null;
+  workbookFile = null;
+  $('workbook-review').hidden = true;
+  $('save-archive').disabled = true;
+  reportImport();
+  if (!file) return;
+  announce('import-summary', 'Reading workbook…');
+  try {
+    const result = file.name.toLowerCase().endsWith('.csv')
+      ? await (await import('./csv.js')).inspectCsv(file)
+      : await (await import('./workbook.js')).inspectWorkbook(file);
+    if (task !== importTask) return;
+    workbook = result;
+    workbookFile = file;
+    if (result.kind === 'xlsx') $('import-currency').value = 'USD';
+    $('save-archive').disabled = store.demo || result.kind !== 'xlsx';
+    $('workbook-review').hidden = !result.sheets.length;
+    selectOptions($('workbook-sheet'), result.sheets.map((sheet, index) => [
+      String(index), `${sheet.name} (${sheet.rawRows.length} populated rows)${sheet.skipReason ? ' · layout needs review' : ''}`
+    ]), '0');
+    reviewPage = 0;
+    renderReview();
+    reportImport();
+  } catch (error) {
+    if (task === importTask) announce('import-summary', `Could not read the workbook. ${error.message}`, true);
+  }
+}
+
+function wire() {
+  for (const id of ['currency-filter', 'sale-currency', 'purchase-currency', 'import-currency']) {
+    selectOptions($(id), id === 'import-currency' ? [['', 'Choose currency'], ...textOptions(currencies)] : textOptions(currencies));
+  }
+  for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
+    $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
+  }
+  $('sales-tab').onclick = () => showTab('sales');
+  $('purchases-tab').onclick = () => showTab('purchases');
+  $('add-sale').onclick = () => currentTab === 'sales' ? openSale() : openPurchase();
+  $('add-purchase').onclick = () => openPurchase();
+  $('close-sale').onclick = () => entry.close();
+  $('close-photo').onclick = () => photoDialog.close();
+  $('close-import').onclick = () => imports.close();
+  entry.addEventListener('close', () => { photoTask++; $('photo-input').value = ''; showPhoto(); });
+  imports.addEventListener('close', () => {
+    importTask++;
+    workbook = null;
+    workbookFile = null;
+    archiveItems = [];
+    $('review-rows').replaceChildren();
+    $('archive-list').replaceChildren();
+    importForm.reset();
+  });
+  photoDialog.addEventListener('close', () => $('view-photo-image').removeAttribute('src'));
+  for (const dialog of [entry, imports]) dialog.addEventListener('cancel', (event) => {
+    if (working) event.preventDefault();
+  });
+  $('entry-type').onchange = switchEntry;
+  $('entry-amount-kind').onchange = updateAmountKind;
+  $('sale-currency').onchange = () => refreshLinks();
+  $('link-purchase').onchange = () => refreshLinks();
+  for (const form of [saleForm, purchaseForm]) {
+    form.elements.namedItem('name').oninput = () => refreshSuggestion(form);
+    form.elements.description.oninput = () => refreshSuggestion(form);
+    form.elements.category.oninput = () => {
+      if (form.elements.category.value.trim()) manualCategories.add(form);
+      else manualCategories.delete(form);
+      refreshSuggestion(form);
+    };
+  }
+  $('refresh').onclick = () => reload('Up to date.');
+  window.addEventListener('focus', () => {
+    if (store && !store.local && !working && !entry.open && !imports.open && !photoDialog.open) void reload();
+  });
+
+  $('login-form').onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const email = values.get('email').trim();
+    const password = values.get('password');
+    const mode = event.submitter?.value ?? 'login';
+    const controls = [...form.querySelectorAll('button:not(:disabled)')];
+    if (!form.elements.email.reportValidity()) return;
+    const base = new URL(location.pathname, location.origin).href;
+    for (const control of controls) control.disabled = true;
+    try {
+      const captchaToken = captchaKey ? (await captcha).token() : undefined;
+      if (captchaKey && !captchaToken) throw new Error('Complete the verification challenge first.');
+      if (mode === 'signup') {
+        if (!publicSignup || !captchaKey) throw new Error('Public registration is not enabled.');
+        if (password.length < 12) throw new Error('Choose a password with at least 12 characters.');
+        await store.signUp(email, password, captchaToken, base);
+        announce('status', 'If the address can be registered, check your inbox for a confirmation link.');
+      } else if (mode === 'reset') {
+        await store.resetEmail(email, captchaToken, base);
+        announce('status', 'If an account exists for that email, a password reset link will be sent.');
+      } else {
+        await store.signIn(email, password, captchaToken);
+      }
+      form.reset();
+    } catch (error) {
+      announce('status', error.message, true);
+    } finally {
+      if (captcha) void captcha.then((widget) => widget.reset(), () => {});
+      for (const control of controls) control.disabled = false;
+    }
+  };
+  $('reset-form').onsubmit = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('[type=submit]');
+    submit.disabled = true;
+    try {
+      await store.updatePassword(form.elements.password.value);
+      await store.signOut();
+      closeRecovery();
+      announce('status', 'Password updated. Sign in with your new password.');
+    } catch (error) {
+      announce('status', error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  $('cancel-reset').onclick = async () => {
+    try {
+      await store.signOut();
+      closeRecovery();
+      announce('status', 'Password reset canceled.');
+    } catch (error) {
+      announce('status', error.message, true);
+    }
+  };
+  $('sign-out').onclick = async () => {
+    const control = $('sign-out');
+    control.disabled = true;
+    try {
+      await store.signOut();
+      updateMode(null);
+    } catch (error) {
+      announce('status', `Could not sign out. ${error.message}`, true);
+    } finally {
+      control.disabled = false;
+    }
+  };
+  $('photo-input').onchange = async (event) => {
+    const input = event.currentTarget;
+    const [file] = input.files;
+    if (!file) return;
+    const task = ++photoTask;
+    setPhotoBusy(true);
+    announce('sale-message');
+    try {
+      const value = await compressPhoto(file);
+      if (task !== photoTask) return;
+      photoValue = value;
+      showPhoto(value);
+    } catch (error) {
+      if (task === photoTask) {
+        input.value = '';
+        announce('sale-message', `${error.message} No new photo was attached.`, true);
+      }
+    } finally {
+      if (task === photoTask) setPhotoBusy(false);
+    }
+  };
+  $('remove-photo').onclick = () => {
+    photoTask++;
+    photoValue = null;
+    $('photo-input').value = '';
+    setPhotoBusy(false);
+    showPhoto();
+  };
+  saleForm.onsubmit = (event) => {
+    event.preventDefault();
+    if (photoBusy || working) return;
+    const values = new FormData(saleForm);
+    try {
+      const date = values.get('sold_on') || null;
+      const purchase = purchaseFor(values.get('purchase_id'));
+      const quantity = values.get('quantity') ? Number(values.get('quantity')) : null;
+      const payout = values.get('amount_kind') === 'payout';
+      const amount = cents(values.get('gross'));
+      if (purchase && quantity !== 1) throw new Error('A linked purchase can only be used on a one-item sale.');
+      const record = {
+        name: clean(values.get('name'), 'an item name'), platform: clean(values.get('platform'), 'a platform'),
+        category: clean(values.get('category'), 'a category'), sold_on: date,
+        description: values.get('description').trim() || null,
+        listing_url: listingLink(values.get('listing_url')),
+        sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, currency: values.get('currency'),
+        quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
+        gross: payout ? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
+        purchase_id: purchase?.id ?? null,
+        ...Object.fromEntries(costs.map((key) => [key, cents(values.get(key) ?? '', true)]))
+      };
+      if (photoValue !== undefined) record.photo = photoValue;
+      void mutate(() => store.save(editing?.id, record), 'Sale saved. If it is not shown, check your current filters.', entry, 'sale-message');
+    } catch (error) {
+      announce('sale-message', error.message, true);
+    }
+  };
+  purchaseForm.onsubmit = (event) => {
+    event.preventDefault();
+    const values = new FormData(purchaseForm);
+    try {
+      const record = {
+        name: clean(values.get('name'), 'an item name'), source: clean(values.get('source'), 'a store or source'),
+        description: values.get('description').trim() || null,
+        category: clean(values.get('category'), 'a category'), bought_on: values.get('bought_on'),
+        currency: purchaseField('currency').value, cost: cents(values.get('cost'))
+      };
+      void mutate(() => store.savePurchase(editingPurchase?.id, record), 'Purchase saved.', entry, 'sale-message');
+    } catch (error) {
+      announce('sale-message', error.message, true);
+    }
+  };
+
+  $('delete-sale').onclick = () => { $('delete-confirm').hidden = false; $('keep-sale').focus(); };
+  $('keep-sale').onclick = () => { $('delete-confirm').hidden = true; $('delete-sale').focus(); };
+  $('confirm-delete').onclick = () => mutate(() => store.remove(editing.id), 'Sale deleted.', entry, 'sale-message');
+  $('delete-purchase').onclick = () => { $('delete-purchase-confirm').hidden = false; $('keep-purchase').focus(); };
+  $('keep-purchase').onclick = () => { $('delete-purchase-confirm').hidden = true; $('delete-purchase').focus(); };
+  $('confirm-delete-purchase').onclick = () => mutate(() => store.removePurchase(editingPurchase.id), 'Purchase deleted.', entry, 'sale-message');
+
+  $('import-workbook').onclick = () => {
+    if (loading || working) return;
+    workbook = null;
+    workbookFile = null;
+    importForm.reset();
+    reportImport();
+    $('import-privacy').textContent = store.demo
+      ? 'In demo mode you can review a workbook without saving it. Use private sync to archive a real workbook across devices.'
+      : store.local ? 'Files and imported records stay in this browser profile. This view does not sync across devices.'
+      : 'The workbook is read in your browser. Nothing is sent to your private account until you choose to archive the workbook or import supported sales.';
+    $('archive-panel').hidden = store.demo;
+    $('workbook-review').hidden = true;
+    $('workbook-review').open = false;
+    $('save-archive').hidden = store.demo;
+    $('save-archive').disabled = true;
+    announce('archive-status');
+    imports.showModal();
+    if (!store.demo) loadArchives().catch((error) => {
+      if (imports.open) announce('archive-status', `Could not load archives. ${error.message}`, true);
+    });
+  };
+  $('workbook-input').onchange = (event) => previewWorkbook(event.currentTarget.files[0]);
+  $('download-template').onclick = async () => {
+    try {
+      const { salesTemplate } = await import('./csv.js');
+      const url = URL.createObjectURL(new Blob([salesTemplate], { type: 'text/csv' }));
+      const link = node('a');
+      link.href = url;
+      link.download = 'secondhand-sales-template.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      announce('import-summary', `Could not download the template. ${error.message}`, true);
+    }
+  };
+  $('workbook-sheet').onchange = () => { reviewPage = 0; renderReview(); };
+  $('save-archive').onclick = () => {
+    if (!workbookFile || store.demo || workbook?.kind !== 'xlsx') return;
+    const file = workbookFile;
+    void archiveAction(async () => {
+      const { archivePayload } = await import('./workbook.js');
+      return store.saveArchive(await archivePayload(file));
+    }, (added) => added ? 'Exact workbook copy saved privately. No rows were added to your sales totals.' : 'An identical copy is already archived.');
+  };
+  $('import-all').onchange = reportImport;
+  $('import-description').onchange = reportImport;
+  importForm.onsubmit = (event) => {
+    event.preventDefault();
+    const csv = workbook?.kind === 'csv';
+    const payout = $('import-amount-kind').value === 'payout';
+    const rows = reportImport().map((row) => csv ? row : ({
+      ...row, currency: $('import-currency').value, needs_review: true,
+      payout: payout ? row.gross : null, gross: payout ? 0 : row.gross
+    }));
+    if (!rows.length) return;
+    void mutate(async () => {
+      const added = await store.import(rows);
+      $('period').value = 'all';
+      $('platform-filter').value = '';
+      $('category-filter').value = '';
+      $('currency-filter').value = rows[0].currency;
+      salePage = 0;
+      return added;
+    }, (added) => `Imported ${added} sales. ${rows.length - added} previously imported rows were skipped.`, imports, 'import-summary');
+  };
+}
+
+try {
+  store = openStore(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    import.meta.env.VITE_LOCAL_PRIVATE === 'true');
+  wire();
+  $('footer').textContent = store.demo
+    ? 'Demo mode · Fictional sample entries. Changes stay in this browser and do not sync.'
+    : store.local ? 'Private local view · Records stay in this browser and do not sync. Keep a separate backup.'
+    : 'Private ledger · Changes save online. Reopen or refresh on another device to see the latest entries.';
+  if (store.local) updateMode('local');
+  else {
+    announce('status', 'Checking sign-in…');
+    $('sign-up').hidden = !publicSignup || !captchaKey;
+    if (captchaKey) {
+      $('auth-captcha').hidden = false;
+      captcha = loadCaptcha($('auth-captcha'), captchaKey);
+      void captcha.catch((error) => { if (!user) announce('status', error.message, true); });
+    }
+    store.onAuthChange((id, event) => {
+      if (event === 'PASSWORD_RECOVERY') showRecovery();
+      else if (!recovering) updateMode(id);
+    });
+  }
+} catch (error) {
+  announce('status', error.message, true);
+}

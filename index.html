@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f1">
+    <meta name="description" content="A private sales ledger for your secondhand finds.">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Secondhand · Sales tracker</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Secondhand home"><span class="brand-mark" aria-hidden="true">S</span>secondhand<span class="brand-period">.</span></a>
+      <div id="account-actions" class="header-actions">
+        <span id="mode" class="badge" hidden></span>
+        <button id="refresh" class="button subtle" type="button" hidden>Refresh</button>
+        <button id="sign-out" class="button subtle" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+    <main>
+      <p class="notice" id="status" role="status" hidden></p>
+      <section id="login" class="panel login" hidden aria-labelledby="login-title">
+        <p class="eyebrow">PRIVATE SALES TRACKER</p>
+        <h1 id="login-title">Welcome back.</h1>
+        <p>Sign in with the same account on your phone and computer.</p>
+        <form id="login-form">
+          <label>Email<input name="email" type="email" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <div id="auth-captcha" hidden></div>
+          <div class="auth-actions">
+            <button class="button primary" type="submit" value="login">Sign in</button>
+            <button class="button subtle" type="submit" value="signup" id="sign-up" hidden>Create a blank account</button>
+            <button class="button subtle" type="submit" value="reset" formnovalidate>Send password reset</button>
+          </div>
+        </form>
+        <form id="reset-form" hidden>
+          <label>New password<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+          <div class="auth-actions">
+            <button class="button primary" type="submit">Set new password</button>
+            <button class="button subtle" type="button" id="cancel-reset">Cancel and sign out</button>
+          </div>
+        </form>
+      </section>
+      <div id="dashboard" hidden>
+        <section class="intro">
+          <div>
+            <p class="eyebrow"><span aria-hidden="true"></span> YOUR RESALE LEDGER</p>
+            <h1>Sales overview<span>.</span></h1>
+            <p>Know what sold, where it sold, and what you kept.</p>
+          </div>
+          <div class="intro-actions">
+            <button id="import-workbook" class="button subtle" type="button">Import workbook</button>
+            <button id="add-sale" class="button primary" type="button"><span aria-hidden="true">+</span> Add entry</button>
+          </div>
+        </section>
+        <nav class="tabs" aria-label="Ledgers">
+          <button type="button" class="tab" id="sales-tab" aria-pressed="true">Sales</button>
+          <button type="button" class="tab" id="purchases-tab" aria-pressed="false">Clothing purchases</button>
+        </nav>
+        <div id="sales-view">
+        <section class="filters" aria-label="Dashboard filters">
+          <label>Period<select id="period">
+            <option value="six">Last 6 months</option>
+            <option value="month">This month</option>
+            <option value="year">This year</option>
+            <option value="all">All time</option>
+            <option value="custom">Custom dates</option>
+          </select></label>
+          <label>Platform<select id="platform-filter"></select></label>
+          <label>Category<select id="category-filter"></select></label>
+          <label>Currency<select id="currency-filter"></select></label>
+          <div id="date-filters" class="date-filters" hidden>
+            <label>From<input type="date" id="from"></label>
+            <label>Through<input type="date" id="through"></label>
+          </div>
+          <p id="filter-note" class="fineprint" hidden></p>
+        </section>
+        <section class="metrics" aria-label="Sales totals">
+          <article class="metric"><p>Gross sales</p><strong id="gross">—</strong><small id="gross-summary">Before fees and costs</small></article>
+          <article class="metric featured"><p>Net earnings</p><strong id="net">—</strong><small id="cost-summary">After recorded fees and costs</small></article>
+          <article class="metric"><p>Items sold</p><strong id="count">—</strong><small>Matching your filters</small></article>
+        </section>
+        <div class="reports">
+          <section class="panel report" aria-labelledby="trend-title">
+            <div class="panel-heading"><div><p class="eyebrow">PERFORMANCE</p><h2 id="trend-title">Earnings over time</h2></div><span class="chart-key"><i></i>Net earnings</span></div>
+            <div id="trend" class="trend"></div>
+          </section>
+          <section class="panel report" aria-labelledby="category-title">
+            <div class="panel-heading"><div><p class="eyebrow">BREAKDOWN</p><h2 id="category-title">By category</h2></div></div>
+            <div id="categories" class="breakdown"></div>
+          </section>
+        </div>
+        <section class="panel reuse" aria-labelledby="reuse-title">
+          <div><p class="eyebrow">KEEPING ITEMS IN USE</p><h2 id="reuse-title">Reuse activity</h2>
+            <p class="fineprint" id="reuse-note">Counts reflect the current filters and known quantities. Resale does not necessarily replace a new purchase, so these are not estimates of water, carbon, or waste saved.</p>
+          </div>
+          <div class="reuse-stats" aria-describedby="reuse-note">
+            <div><strong id="clothing-reused">—</strong><span>clothing items resold</span></div>
+            <div><strong id="purchases-resold">—</strong><span>tracked purchases resold</span></div>
+          </div>
+        </section>
+        <section class="panel ledger" aria-labelledby="sales-title">
+          <div class="panel-heading"><div><p class="eyebrow">TRANSACTIONS</p><h2 id="sales-title">Sales log</h2></div><span id="sale-count" class="badge"></span></div>
+          <div class="review-controls" id="sales-review-controls" hidden>
+            <label class="checkbox"><input type="checkbox" id="review-only"> Show only sales needing review</label>
+            <label class="checkbox"><input type="checkbox" id="include-unreviewed"> Include unreviewed amounts in reports</label>
+          </div>
+          <div id="sales"></div>
+        </section>
+        </div>
+        <div id="purchases-view" hidden>
+          <section class="panel ledger" aria-labelledby="purchases-title">
+            <div class="panel-heading"><div><p class="eyebrow">PERSONAL SPENDING</p><h2 id="purchases-title">Clothing purchases</h2></div>
+              <button type="button" class="button subtle" id="add-purchase">Add purchase</button>
+            </div>
+            <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
+            <div id="purchase-totals" class="purchase-totals"></div>
+            <div id="purchases"></div>
+          </section>
+        </div>
+        <footer id="footer"></footer>
+      </div>
+    </main>
+    <dialog id="sale-dialog" aria-labelledby="sale-title">
+      <div class="dialog-body">
+        <div class="panel-heading">
+          <div><p class="eyebrow">SALES LOG</p><h2 id="sale-title">Add a sale</h2></div>
+          <button id="close-sale" class="button subtle" type="button">Cancel</button>
+        </div>
+        <p id="sale-message" class="notice error" role="alert" hidden></p>
+        <label id="entry-type-label">What are you logging?<select id="entry-type"><option value="sale">Sale</option><option value="purchase">Clothing purchase</option></select></label>
+        <form id="sale-form">
+          <label>Item name<input name="name" maxlength="120" required></label>
+          <label>Description (optional)<textarea name="description" rows="2" maxlength="1000"></textarea></label>
+          <div class="field-grid">
+            <label>Platform<input name="platform" list="platforms" maxlength="40" required></label>
+            <label>Category<input name="category" list="category-options" maxlength="40" aria-describedby="sale-suggestion" required></label>
+            <label>Date sold<input name="sold_on" type="date" min="1900-01-01" max="9999-12-31" required></label>
+            <label>Currency<select name="currency" id="sale-currency"></select></label>
+            <label>Items in this sale<input name="quantity" type="number" step="1" min="1" max="9999" required></label>
+            <label>Ownership<select name="mine"><option value="yes">Mine</option><option value="no">Not mine</option><option value="">Unspecified</option></select></label>
+          </div>
+          <p id="sale-suggestion" class="fineprint" aria-live="polite"></p>
+          <p id="unknown-date" class="fineprint" hidden></p>
+          <label>Marketplace listing link (optional)<input name="listing_url" type="url" inputmode="url" maxlength="2048" placeholder="https://…" aria-describedby="listing-help"></label>
+          <p id="listing-help" class="fineprint">Paste an HTTPS listing URL. The tracker will not connect to your marketplace account or fetch the listing.</p>
+          <fieldset id="entry-amount-kind">
+            <legend>Amount represents</legend>
+            <label class="checkbox"><input type="radio" name="amount_kind" value="gross" checked> Gross sale before fees</label>
+            <label class="checkbox"><input type="radio" name="amount_kind" value="payout"> Payout after fees</label>
+          </fieldset>
+          <label><span id="entry-amount-label">Gross sale amount</span><input name="gross" inputmode="decimal" maxlength="11" placeholder="0.00" required aria-describedby="gross-help"></label>
+          <p id="gross-help" class="fineprint">Amount before fees and costs. Include any shipping paid to you if you record your shipping cost below.</p>
+          <label class="checkbox" id="entry-review-label" hidden><input type="checkbox" name="needs_review"> Still needs review</label>
+          <label>Link a clothing purchase (optional)<select id="link-purchase" name="purchase_id"></select></label>
+          <p id="link-help" class="fineprint">Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.</p>
+          <fieldset>
+            <legend>Optional costs</legend>
+            <div class="field-grid">
+              <label>Platform fees<input name="fees" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+              <label>Shipping you paid<input name="shipping" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+              <label>Original item cost<input name="item_cost" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+              <label>Other costs<input name="other" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+            </div>
+            <p class="fineprint">Blank costs count as zero. Add them for a more complete net earnings figure.</p>
+          </fieldset>
+          <label>Item photo (optional)<input id="photo-input" type="file" accept="image/*"></label>
+          <p class="fineprint">JPEG, PNG, WebP or another image your browser can open. Max original size: 20 MB.</p>
+          <div id="photo-controls" class="photo-controls" hidden>
+            <img id="photo-preview" alt="Item photo preview">
+            <button id="remove-photo" class="button subtle" type="button">Remove photo</button>
+          </div>
+          <div class="dialog-actions">
+            <button id="delete-sale" class="button danger" type="button" hidden>Delete sale</button>
+            <button class="button primary" type="submit" id="save-sale">Save sale</button>
+          </div>
+          <div id="delete-confirm" class="notice error" hidden>
+            <p>Delete this sale and its photo? This cannot be undone.</p>
+            <button id="keep-sale" class="button subtle" type="button">Keep sale</button>
+            <button id="confirm-delete" class="button danger" type="button">Delete permanently</button>
+          </div>
+        </form>
+        <form id="purchase-form" hidden>
+          <label>Item name<input name="name" maxlength="120" required></label>
+          <label>Description (optional)<textarea name="description" rows="2" maxlength="1000"></textarea></label>
+          <div class="field-grid">
+            <label>Store or source<input name="source" maxlength="80" required></label>
+            <label>Category<input name="category" list="category-options" maxlength="40" aria-describedby="purchase-suggestion" required></label>
+            <label>Purchase date<input name="bought_on" type="date" min="1900-01-01" max="9999-12-31" required></label>
+            <label>Currency<select name="currency" id="purchase-currency"></select></label>
+          </div>
+          <p id="purchase-suggestion" class="fineprint" aria-live="polite"></p>
+          <label>Total paid<input name="cost" inputmode="decimal" maxlength="11" placeholder="0.00" required></label>
+          <p id="purchase-link-note" class="fineprint" hidden></p>
+          <div class="dialog-actions">
+            <button id="delete-purchase" class="button danger" type="button" hidden>Delete purchase</button>
+            <button class="button primary" type="submit" id="save-purchase">Save purchase</button>
+          </div>
+          <div id="delete-purchase-confirm" class="notice error" hidden>
+            <p>Delete this purchase? This cannot be undone.</p>
+            <button id="keep-purchase" class="button subtle" type="button">Keep purchase</button>
+            <button id="confirm-delete-purchase" class="button danger" type="button">Delete permanently</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="view-photo" aria-labelledby="view-photo-title">
+      <div class="dialog-body">
+        <div class="panel-heading"><h2 id="view-photo-title">Item photo</h2><button id="close-photo" class="button subtle" type="button">Close</button></div>
+        <p id="view-photo-message" role="status" hidden></p>
+        <img id="view-photo-image" alt="" hidden>
+      </div>
+    </dialog>
+    <dialog id="import-dialog" aria-labelledby="import-title">
+      <div class="dialog-body">
+        <div class="panel-heading"><div><p class="eyebrow">MIGRATION</p><h2 id="import-title">Import Sales.xlsx</h2></div>
+          <button id="close-import" class="button subtle" type="button">Cancel</button>
+        </div>
+        <form id="import-form">
+          <p>Preview a workbook or import sales from our CSV template. You can preserve the complete Excel original separately without counting ambiguous rows as sales.</p>
+          <p class="fineprint" id="import-privacy"></p>
+          <section id="archive-panel" hidden aria-labelledby="archive-title">
+            <h3 id="archive-title">Private workbook archives</h3>
+            <p class="fineprint">Keep an exact original copy with every sheet and formula. Archiving does not add records to your totals.</p>
+            <p id="archive-status" class="notice" role="status" hidden></p>
+            <div id="archive-list"></div>
+          </section>
+          <label>Workbook or CSV<input type="file" id="workbook-input" accept=".xlsx,.csv"></label>
+          <button class="button subtle" type="button" id="download-template">Download sales CSV template</button>
+          <button type="button" class="button subtle" id="save-archive" hidden disabled>Archive the complete workbook privately</button>
+          <details id="workbook-review" hidden>
+            <summary>Review source worksheet rows</summary>
+            <p class="fineprint">Sheet and row numbers match Excel. Raw values may include date serials, cached formula results, totals, and notes. Reviewed data is not automatically counted.</p>
+            <label>Worksheet<select id="workbook-sheet"></select></label>
+            <div id="review-rows"></div>
+          </details>
+          <fieldset>
+            <legend>Count supported rows as sales</legend>
+            <label id="import-currency-label">Currency for every imported row<select id="import-currency"></select></label>
+            <label class="checkbox" id="import-all-label"><input type="checkbox" id="import-all" checked> Include rows marked “not mine”</label>
+            <label class="checkbox" id="import-description-label"><input type="checkbox" id="import-description"> Use unlabeled column F as item descriptions. Review this column first.</label>
+            <label id="import-amount-label">Workbook price represents<select id="import-amount-kind"><option value="payout">Payout after fees (flag each row for review)</option><option value="gross">Gross total before fees (flag each row for review)</option></select></label>
+            <label class="checkbox"><input type="checkbox" required> <span id="import-confirm">I have reviewed the selected currency and amount type. These are row totals, not per-item amounts.</span></label>
+            <p id="import-summary" class="notice" role="status" hidden></p>
+            <div class="dialog-actions">
+              <button class="button primary" type="submit" id="save-import" disabled>Import sales</button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </dialog>
+    <datalist id="platforms"></datalist>
+    <datalist id="category-options"></datalist>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

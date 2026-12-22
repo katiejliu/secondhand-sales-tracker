@@ -1,0 +1,92 @@
+# Secondhand sales tracker
+
+Secondhand is a mobile-friendly ledger for marketplace sales and clothing purchases. It runs locally with fictional records or syncs across devices using your own Supabase account. Nothing has been deployed or imported: you choose what goes into your tracker.
+
+## Try it locally without an account
+
+Install [Node.js](https://nodejs.org/) 22.12 or newer, unzip the archive, open a terminal in `sales-tracker`, then run:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the loopback address printed in the terminal (normally `http://127.0.0.1:5173`). With no `.env.local` file, the site starts in **Local demo** mode with fictional entries. Demo edits, imports and photos stay in that browser's local storage; they won't sync or carry into a cloud account. Clearing site data removes those edits. Don't use demo storage as the only copy of your real records.
+
+The separate `secondhand-demo.html` is a quick preview you can download and open in a browser without Node.js. Some browsers restrict saving changes for locally opened HTML files; use the local server steps above for a full demo. Don't deploy the demo HTML or import personal records into it.
+
+### Start a blank local ledger without a cloud account
+
+On a computer and browser profile you don't share, run this from the source folder with no Supabase settings in `.env.local`:
+
+```sh
+VITE_LOCAL_PRIVATE=true npm run dev -- --port 4177 --strictPort
+```
+
+Open `http://127.0.0.1:4177` in that same browser profile. The **Private local** view starts blank and stores edits, photos, and workbook archives only in that browser. It has no sign-in or sync. Always use the same address, port and browser profile for that ledger. Browser storage limits are smaller than cloud limits, and clearing site data removes these records; keep the original workbook and don't rely on this as your only copy.
+
+## Use the tracker
+
+- **Add entry** opens one form with a choice of **Sale** or **Clothing purchase**. Pick a category suggestion or type your own. Sales support a platform, date, one photo, quantity, currency, gross amount, and optional platform fees, shipping, item cost and other costs.
+- The app suggests a category when it finds a clear keyword in the item name or description. It does this in the browser, without AI credits or a request to an outside service. Manual categories take precedence. Review the suggestion or choose a category yourself when there is no clear match.
+- Paste an optional HTTPS marketplace listing URL into a sale. Edit or remove it anytime; the **Listing** link opens the original page in a new tab. No marketplace account is connected and the site does not read listing details automatically.
+- **Gross sales** are amounts before fees. If all you know is a **payout after fees**, record it as a payout: it won't increase gross sales, and those fees won't be deducted again. **Net earnings** subtract the remaining recorded costs. Blank costs count as zero; net earnings are not a tax calculation. Amounts are reported in one currency at a time, without conversion.
+- **Clothing purchases** tracks purchase spending separately. Click **Resell** next to a purchase to start a sale with that purchase already linked, or choose it from the optional purchase field on a sale. The purchase's cost replaces manual item cost so it is counted once. A purchase can link to one single-item sale in the same currency. Updating the purchase cost also updates the linked sale's net earnings. Unlink the sale before deleting a purchase or changing its currency.
+- **Reuse activity** reports known clothing quantities resold and how many tracked purchases were resold. These are counts, not measured water, carbon, or waste savings. Resale may not displace a new purchase, and the tracker doesn't have the product and lifecycle data to make a defensible estimate.
+- Photos are resized to a maximum of 960 pixels on the longest side and stored as compressed JPEGs. Use JPEG, PNG or WebP if your browser cannot decode an original photo format, such as HEIC.
+
+## Optional: import your Sales.xlsx
+
+In the Sales view, select **Import workbook**, then choose the file. **Review source worksheet rows** shows cell values, row numbers, and Excel formulas without running them. In synced mode, **Archive the complete workbook privately** preserves the original bytes, including every sheet, formula and unsupported record. You can reopen or download that exact copy later. This does not add anything to your sales totals. A workbook is limited to 5 MB; don't archive a file that contains unrelated information you don't want in your account.
+
+**Import sales** is a separate step. The app reads the workbook locally and does not change it. Before turning rows into tracked sales:
+
+- Confirm the currency and whether `price` is the **gross total** or the **payout after fees** for the whole row. The importer suggests USD and payout for this layout. It marks each Excel sale **Needs review** and leaves unreviewed rows out of reports by default. Review exceptions in the sales log, correct the amount type, and uncheck **Still needs review** when you trust the row. Confirm whether to include rows marked `mine = no`. Add missing quantities when known.
+- Only the `2025` and `2026` tabs with the supported marketplace layout become sales. Older platform logs and specialized purchase, art, or commission tabs remain available for review and in the original archive. Verify what is a transaction versus a subtotal, expense, or note before entering or mapping such rows. Invalid sales rows are counted and skipped.
+- Clothing is mapped to **Clothing**. If column F contains item descriptions, verify it in the source preview and opt in to copy those descriptions and suggest categories for non-clothing rows. Unclear matches remain **Uncategorized** for review. The app gives sales a sheet/row label you can replace. Worksheet summaries are not counted. Price formulas use their saved numeric results; the importer never evaluates formulas. No costs, photos, or exact dates are inferred. Find year-only rows with **All time** or a date range covering the full year, and edit them to add actual dates and costs.
+- Re-importing the same workbook skips matching sheet/row keys without updating prior entries. Do not use this importer for unrelated workbooks or after inserting, removing, or reordering source rows. It is an initial migration, not a live spreadsheet sync. Real entries are not included in the demo or archive.
+
+Other users can download the **sales CSV template** from the same dialog, copy in their own rows and import up to 500 records per CSV. Use ISO dates (`YYYY-MM-DD`), a currency code for each row, and gross totals without currency symbols. Keep the header row. Blank optional costs count as zero. Invalid records are reported and skipped. Re-importing the same CSV bytes skips duplicate rows; changed files are treated as new imports.
+
+## Private phone and computer sync on free tiers
+
+### 1. Set up Supabase
+
+1. Create a project on the [Supabase Free plan](https://supabase.com/pricing). Keep the Data API enabled.
+2. In your project's **SQL Editor**, paste and run the complete `schema.sql` from this archive against a fresh database. It creates private sales, purchases, and workbook archive tables with row-level security. Photos are part of a sale and have no public storage URL. The contents are readable and writable only by their owners through the authenticated app API. Archive copies and photos count toward the database limit.
+3. Keep the **Email** auth provider enabled. In **Authentication → Users**, create your user with a strong password and mark the email as confirmed if your dashboard offers that option (or confirm it before signing in). Disable public signup under **Authentication**; there is no public signup screen in the app. Manage new accounts or reset passwords through Supabase.
+4. Copy `.env.example` to `.env.local`. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its `sb_publishable_…` key. The URL and publishable key are public client configuration. **Never use a secret or service-role key.** Leave Supabase's Data API max rows at the default (or at least 250).
+5. Restart `npm run dev`. The app should show a sign-in screen rather than the local demo. Sign in, add a fictional sale and a purchase first, then reload. Use a second account to check it cannot see the first account's records. Delete those sample entries when done.
+
+### 2. Host the site
+
+Build locally with the same `.env.local` file:
+
+```sh
+npm run build
+```
+
+Use [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/#drag-and-drop) on its Free plan: choose a Pages Direct Upload project and upload **only the `dist` folder**. Do not upload `.env.local`, the workbook, or the source archive. Open the assigned HTTPS `pages.dev` address on your phone and computer and sign in with the same account. Use **Refresh** or reopen the site to see changes from your other device. Your phone's browser can add the site to its home screen if you want a shortcut. Writes require an internet connection; the synced app is not an offline editor or real-time multi-user app. The hosted login page is public, not the records.
+
+### 3. Optional: open registration to other people
+
+Each account starts blank. Sign in to your own account and archive or import your workbook there; another user can only see and import data into their own account. The hosted build and the demo never include your actual data.
+
+1. In Supabase **Authentication → URL Configuration**, set the Site URL to your deployed root URL and allow that exact URL as a redirect. Keep email confirmations enabled. Configure email delivery for real users: [Supabase's default SMTP is not intended for public production signup](https://supabase.com/docs/guides/auth/auth-smtp). Check any provider's terms and quotas before choosing a no-cost email service.
+2. Set up [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) for your deployed hostname. In Supabase, enable CAPTCHA protection and configure the Turnstile **secret** there only. Put only its **site key** in `VITE_TURNSTILE_SITE_KEY` and set `VITE_PUBLIC_SIGNUP=true` in `.env.local`. Enable public signup in Supabase, rebuild and redeploy `dist`. Do not make the Supabase or Turnstile secret public.
+3. Before sharing the URL, test sign-up and password recovery with two different email accounts. Verify a new account starts blank and can't view the other account's sales, photos, purchases, or archives. For an invite-only site, leave Supabase public signup off and `VITE_PUBLIC_SIGNUP=false`. Password reset emails still require working email delivery and the correct redirect configuration.
+
+Supabase's free storage and bandwidth are shared across your users, not provided separately per account. Public traffic and photo/workbook uploads can exceed those limits. The tracker does not include per-account storage quotas or admin moderation tools. Accounts are isolated from one another, but project administrators and infrastructure providers can access stored data; this is not end-to-end encryption.
+
+### Know the limits
+
+The app itself has no subscription or paid API. The providers may change or end their free tiers. Check [Supabase pricing](https://supabase.com/pricing) and [Cloudflare's Pages limits](https://developers.cloudflare.com/pages/platform/limits/) before setting up; don't enable a paid plan if you want to avoid charges. Supabase Free currently lists 500 MB database space per project, 5 GB of egress and pausing after a week of inactivity. Compressed photos count toward the **database** size (not Supabase's separate file-storage quota). Keep the original workbook and make periodic backups through Supabase; don't treat the free tier as your only backup.
+
+## Developer commands
+
+```sh
+npm test
+npm run build
+npm run preview
+npm run build:demo
+```

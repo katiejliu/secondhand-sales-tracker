@@ -1,0 +1,25 @@
+{
+  "name": "secondhand-sales-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "build:demo": "node scripts/build-demo.js",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.90.1",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.15",
+    "@xmldom/xmldom": "^0.9.9",
+    "vite": "^7.3.1"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

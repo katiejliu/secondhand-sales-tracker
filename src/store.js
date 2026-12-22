@@ -1,0 +1,230 @@
+import { createClient } from '@supabase/supabase-js';
+import { localDate } from './sales.js';
+
+const demoKey = 'secondhand-fictional-demo-v1';
+const purchaseKey = 'secondhand-fictional-purchases-v1';
+const fields = 'id,name,description,platform,category,sold_on,listing_url,sale_year,quantity,mine,currency,gross,payout,needs_review,fees,shipping,item_cost,purchase_id,other,has_photo';
+const pageSize = 250;
+
+function demoSales() {
+  const now = new Date();
+  const samples = [
+    ['Linen blazer', 'Vinted', 'Clothing', 0, 12, 6400, 0, 450, 1800],
+    ['Oak side table', 'Facebook Marketplace', 'Home', 0, 7, 9500, 0, 0, 2300],
+    ['Canvas sneakers', 'Depop', 'Shoes', 1, 21, 4800, 410, 600, 1100],
+    ['Wool coat', 'Vinted', 'Clothing', 1, 10, 11200, 0, 500, 3000],
+    ['Ceramic lamp', 'Facebook Marketplace', 'Home', 2, 14, 8200, 0, 0, 2400],
+    ['Silk scarf', 'Depop', 'Accessories', 3, 5, 5500, 350, 350, 1000],
+    ['Pleated skirt', 'Vinted', 'Clothing', 3, 19, 4500, 0, 375, 700],
+    ['Leather tote', 'Depop', 'Accessories', 4, 17, 5700, 500, 525, 1400],
+    ['Vintage denim', 'Vinted', 'Clothing', 5, 9, 3700, 0, 500, 1200]
+  ];
+  return samples.map(([name, platform, category, monthsAgo, day, gross, fees, shipping, item_cost], i) => ({
+    id: `sample-${i}`, name, platform, category, gross, fees, shipping, item_cost, other: 0,
+    sold_on: localDate(new Date(now.getFullYear(), now.getMonth() - monthsAgo, monthsAgo ? day : Math.min(day, now.getDate()))),
+    sale_year: new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1).getFullYear(),
+    currency: 'USD', photo: null, quantity: 1, mine: true,
+    ...(i === 0 ? { purchase_id: 'demo-purchase-1', item_cost: 0 } : {})
+  }));
+}
+
+function openLocal(privateMode) {
+  const salesKey = privateMode ? 'secondhand-private-local-sales-v1' : demoKey;
+  const purchasesKey = privateMode ? 'secondhand-private-local-purchases-v1' : purchaseKey;
+  const archivesKey = 'secondhand-private-local-workbooks-v1';
+  const read = () => {
+    const stored = localStorage.getItem(salesKey);
+    return stored === null ? privateMode ? [] : demoSales() : JSON.parse(stored);
+  };
+  const write = (rows) => localStorage.setItem(salesKey, JSON.stringify(rows));
+  const readPurchases = () => {
+    const stored = localStorage.getItem(purchasesKey);
+    if (stored !== null) return JSON.parse(stored);
+    if (privateMode) return [];
+    return [
+      { id: 'demo-purchase-1', name: 'Linen blazer', source: 'Sample thrift shop', category: 'Clothing', bought_on: localDate(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), currency: 'USD', cost: 1800 },
+      { id: 'demo-purchase-2', name: 'Striped cotton shirt', source: 'Sample vintage market', category: 'Clothing', bought_on: localDate(), currency: 'USD', cost: 2400 }
+    ];
+  };
+  const writePurchases = (rows) => localStorage.setItem(purchasesKey, JSON.stringify(rows));
+  const readArchives = () => {
+    if (!privateMode) throw new Error('Workbook archives are disabled in the shared demo.');
+    return JSON.parse(localStorage.getItem(archivesKey) ?? '[]');
+  };
+  return {
+    local: true,
+    demo: !privateMode,
+    async list() {
+      return read().map(({ photo, ...row }) => ({ ...row, has_photo: Boolean(photo) }));
+    },
+    async photo(id) {
+      const row = read().find((sale) => sale.id === id);
+      if (!row) throw new Error('This sale no longer exists. Refresh and try again.');
+      return row.photo;
+    },
+    async save(id, values) {
+      const rows = read();
+      const index = rows.findIndex((sale) => sale.id === id);
+      if (id && index < 0) throw new Error('This sale no longer exists. Refresh and try again.');
+      if (values.purchase_id) {
+        const purchase = readPurchases().find((row) => row.id === values.purchase_id);
+        if (!purchase || purchase.currency !== values.currency || values.quantity !== 1 || values.item_cost !== 0 ||
+            rows.some((row) => row.purchase_id === values.purchase_id && row.id !== id)) {
+          throw new Error('Select an unlinked purchase in the sale currency and set quantity to one.');
+        }
+      }
+      if (id) rows[index] = { ...rows[index], ...values };
+      else rows.push({ id: crypto.randomUUID(), photo: null, ...values });
+      write(rows);
+    },
+    async import(rows) {
+      const current = read();
+      const keys = new Set(current.map((sale) => sale.import_key));
+      const added = rows.filter((sale) => !keys.has(sale.import_key));
+      write([...current, ...added.map((sale) => ({ id: crypto.randomUUID(), photo: null, ...sale }))]);
+      return added.length;
+    },
+    async remove(id) {
+      const rows = read();
+      const remaining = rows.filter((sale) => sale.id !== id);
+      if (rows.length === remaining.length) throw new Error('This sale no longer exists. Refresh and try again.');
+      write(remaining);
+    },
+    async listPurchases() {
+      return readPurchases();
+    },
+    async savePurchase(id, values) {
+      const current = readPurchases();
+      const index = current.findIndex((purchase) => purchase.id === id);
+      if (id && index < 0) throw new Error('This purchase no longer exists.');
+      if (id && current[index].currency !== values.currency && read().some((sale) => sale.purchase_id === id)) {
+        throw new Error('Unlink the resale before changing the purchase currency.');
+      }
+      if (id) current[index] = { id, ...values };
+      else current.push({ id: crypto.randomUUID(), ...values });
+      writePurchases(current);
+    },
+    async removePurchase(id) {
+      if (read().some((sale) => sale.purchase_id === id)) throw new Error('Unlink the resale before deleting this purchase.');
+      const current = readPurchases();
+      const remaining = current.filter((purchase) => purchase.id !== id);
+      if (current.length === remaining.length) throw new Error('This purchase no longer exists.');
+      writePurchases(remaining);
+    },
+    async listArchives() {
+      return readArchives().map(({ id, filename, created_at }) => ({ id, filename, created_at }));
+    },
+    async saveArchive(record) {
+      const current = readArchives();
+      if (current.some((item) => item.checksum === record.checksum)) return false;
+      try {
+        localStorage.setItem(archivesKey, JSON.stringify([
+          { ...record, id: crypto.randomUUID(), created_at: new Date().toISOString() }, ...current
+        ]));
+      } catch (error) {
+        throw new Error('Could not save an archive in this browser. Check storage limits and keep the original file.', { cause: error });
+      }
+      return true;
+    },
+    async readArchive(id) {
+      const row = readArchives().find((archive) => archive.id === id);
+      if (!row) throw new Error('This archive is no longer available.');
+      return row;
+    },
+    async removeArchive(id) {
+      localStorage.setItem(archivesKey, JSON.stringify(readArchives().filter((archive) => archive.id !== id)));
+    }
+  };
+}
+
+function unwrap({ data, error }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export function openStore(url, key, privateMode = false) {
+  if (!url && !key) return openLocal(privateMode);
+  if (privateMode) throw new Error('Choose private local mode or Supabase sync, not both.');
+  if (!url || !key) throw new Error('Configure both the Supabase URL and publishable key, or clear both for demo mode.');
+  if (!key.startsWith('sb_publishable_')) throw new Error('Use a Supabase publishable key (sb_publishable_), never a secret or service-role key.');
+  const client = createClient(url, key);
+  const sales = () => client.from('sales');
+  const purchases = () => client.from('purchases');
+  const archives = () => client.from('workbook_archives');
+  async function allPages(startQuery) {
+    const records = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = unwrap(await startQuery().order('id', { ascending: false }).range(offset, offset + pageSize - 1));
+      records.push(...page);
+      if (page.length < pageSize) return records;
+    }
+  }
+  return {
+    local: false,
+    demo: false,
+    onAuthChange(callback) {
+      client.auth.onAuthStateChange((event, session) => setTimeout(() => callback(session?.user.id ?? null, event), 0));
+    },
+    async signIn(email, password, captchaToken) {
+      unwrap(await client.auth.signInWithPassword({ email, password, options: { captchaToken } }));
+    },
+    async signUp(email, password, captchaToken, emailRedirectTo) {
+      unwrap(await client.auth.signUp({ email, password, options: { captchaToken, emailRedirectTo } }));
+    },
+    async resetEmail(email, captchaToken, redirectTo) {
+      unwrap(await client.auth.resetPasswordForEmail(email, { captchaToken, redirectTo }));
+    },
+    async updatePassword(password) {
+      unwrap(await client.auth.updateUser({ password }));
+    },
+    async signOut() {
+      unwrap(await client.auth.signOut({ scope: 'local' }));
+    },
+    async list() {
+      return allPages(() => sales().select(fields)
+          .order('sale_year', { ascending: false }).order('sold_on', { ascending: false, nullsFirst: false })
+      );
+    },
+    async photo(id) {
+      const row = unwrap(await sales().select('photo').eq('id', id).single());
+      return row.photo;
+    },
+    async save(id, values) {
+      const query = id ? sales().update(values).eq('id', id) : sales().insert(values);
+      unwrap(await query.select('id').single());
+    },
+    async import(rows) {
+      const inserted = unwrap(await sales().upsert(rows, {
+        onConflict: 'owner_id,import_key', ignoreDuplicates: true
+      }).select('id'));
+      return inserted.length;
+    },
+    async remove(id) {
+      unwrap(await sales().delete().eq('id', id).select('id').single());
+    },
+    async listPurchases() {
+      return allPages(() => purchases().select('id,name,description,source,category,bought_on,currency,cost')
+        .order('bought_on', { ascending: false }));
+    },
+    async savePurchase(id, values) {
+      const query = id ? purchases().update(values).eq('id', id) : purchases().insert(values);
+      unwrap(await query.select('id').single());
+    },
+    async removePurchase(id) {
+      unwrap(await purchases().delete().eq('id', id).select('id').single());
+    },
+    async listArchives() {
+      return allPages(() => archives().select('id,filename,created_at').order('created_at', { ascending: false }));
+    },
+    async saveArchive(record) {
+      const added = unwrap(await archives().upsert(record, { onConflict: 'owner_id,checksum', ignoreDuplicates: true }).select('id'));
+      return added.length > 0;
+    },
+    async readArchive(id) {
+      return unwrap(await archives().select('filename,contents').eq('id', id).single());
+    },
+    async removeArchive(id) {
+      unwrap(await archives().delete().eq('id', id).select('id').single());
+    }
+  };
+}
