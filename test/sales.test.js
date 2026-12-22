@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { purchasesByYear, amountKnown, cents, normalizePlatform, platformLabel, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { purchasesByYear, amountKnown, cents, normalizePlatform, platformLabel, platformEntryLabel, platformForEntry, platformLabelsFor, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -119,7 +119,25 @@ test('Marketplace platforms are normalized and legacy labels are kept but flagge
   assert.equal(normalizePlatform('marketplace-shipping'), 'Facebook Marketplace - shipping');
   assert.equal(normalizePlatform('Swap meet'), 'Swap meet');
   assert.equal(platformLabel('Facebook Marketplace'), 'Facebook Marketplace (local or shipping not recorded)');
-  assert.equal(platformLabel('facebook group'), 'facebook group');
+  assert.equal(platformLabel('facebook group'), 'Facebook Group');
+});
+
+test('Platform labels capitalize known brands while retaining recorded grouping and custom values', () => {
+  for (const [original, label] of [['depop', 'Depop'], ['vinted', 'Vinted'], ['mercari', 'Mercari'], ['crossroads', 'Crossroads'], ['buffalo exchange', 'Buffalo Exchange'], ['offerup', 'OfferUp'], ['Facebook Marketplace - local', 'Facebook Marketplace - Local']]) {
+    assert.equal(platformLabel(original), label);
+    assert.equal(platformForEntry(label, original, [original]), original);
+    assert.equal(platformForEntry(label, null, [original]), original);
+  }
+  assert.equal(platformLabel('my local Shop'), 'my local Shop');
+  assert.equal(platformEntryLabel('facebook marketplace'), 'Facebook Marketplace');
+  assert.equal(platformForEntry('Facebook Marketplace', 'facebook marketplace', []), 'facebook marketplace');
+  const display = platformLabelsFor(['depop', 'Depop', 'my local Shop']);
+  assert.equal(display('depop'), 'Depop (recorded as depop)');
+  assert.equal(display('Depop'), 'Depop (recorded as Depop)');
+  assert.equal(display('my local Shop'), 'my local Shop');
+  assert.equal(platformForEntry('Depop', 'depop', ['depop', 'Depop']), 'depop');
+  assert.equal(platformForEntry('Depop', null, ['depop', 'Depop']), 'Depop');
+  assert.throws(() => platformForEntry('Depop', null, ['depop', 'DEPOP']), /Multiple recorded platform names/);
 });
 
 test('trend by year merges dated months and undated rows into one row per year', () => {

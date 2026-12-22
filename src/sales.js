@@ -1,8 +1,37 @@
 export const currencies = ['USD', 'GBP', 'EUR', 'CAD', 'AUD', 'NZD'];
-export const platforms = ['Vinted', 'Facebook Marketplace - local', 'Facebook Marketplace - shipping', 'facebook group', 'Depop', 'eBay', 'Poshmark', 'Mercari', "Plato's Closet", 'Other'];
+export const platforms = ['Vinted', 'Facebook Marketplace - Local', 'Facebook Marketplace - Shipping', 'Facebook Group', 'Depop', 'eBay', 'Poshmark', 'Mercari', "Plato's Closet", 'Other'];
 // Older entries recorded only "Facebook Marketplace"; they are kept as recorded but no longer offered for new entries.
 export const legacyPlatforms = { 'Facebook Marketplace': 'Facebook Marketplace (local or shipping not recorded)' };
-export const platformLabel = (platform) => legacyPlatforms[platform] ?? platform;
+const platformBrands = [
+  ...platforms, 'Crossroads', 'Buffalo Exchange', 'OfferUp',
+  'Facebook Marketplace (local or shipping not recorded)'
+];
+const platformLabels = new Map(platformBrands.map((name) => [name.toLowerCase(), name]));
+platformLabels.set('facebook marketplace', legacyPlatforms['Facebook Marketplace']);
+export const platformLabel = (platform) => platformLabels.get(platform.toLowerCase()) ?? platform;
+export const platformEntryLabel = (platform) => platform.toLowerCase() === 'facebook marketplace'
+  ? 'Facebook Marketplace'
+  : platformLabel(platform);
+
+// Different recorded values remain separate even when their display names coincide.
+export function platformLabelsFor(values) {
+  const distinct = [...new Set(values)];
+  const counts = new Map();
+  for (const value of distinct) counts.set(platformLabel(value), (counts.get(platformLabel(value)) ?? 0) + 1);
+  return (value) => counts.get(platformLabel(value)) > 1
+    ? `${platformLabel(value)} (recorded as ${value})`
+    : platformLabel(value);
+}
+
+export function platformForEntry(value, original, recorded) {
+  if (original != null && value === platformEntryLabel(original)) return original;
+  const matches = [...new Set(recorded)].filter((name) => platformEntryLabel(name) === value);
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1 && !matches.includes(value)) {
+    throw new Error('Multiple recorded platform names match. Enter the exact recorded name to choose one.');
+  }
+  return normalizePlatform(value);
+}
 const platformAliases = { 'marketplace-local': 'Facebook Marketplace - local', 'marketplace-shipping': 'Facebook Marketplace - shipping' };
 export const normalizePlatform = (platform) => platformAliases[platform.trim().toLowerCase()] ?? platform.trim();
 // Unknown quantities default to one item; this note keeps that assumption visible.

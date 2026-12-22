@@ -33,3 +33,11 @@ test('A single-tab export keeps only that sheet plus About', () => {
   assert.deepEqual(sheets.map((sheet) => sheet.name), ['Clothing purchases', 'About']);
   assert.equal(sheets[0].rows[0].resold, 'Yes'); // resold status still comes from every sale
 });
+
+test('Excel exports capitalize platforms without collapsing different recorded groups', () => {
+  const rows = exportSheets({
+    sales: [sale, { ...sale, id: 's3', platform: 'Vinted' }],
+    purchases: [], scope: 'All', exportedOn: '2026-12-22'
+  })[0].rows;
+  assert.deepEqual(rows.map((row) => row.platform), ['Vinted (recorded as vinted)', 'Vinted (recorded as Vinted)']);
+});

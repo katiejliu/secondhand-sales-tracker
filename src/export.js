@@ -1,4 +1,4 @@
-import { amountKnown, earnings, platformLabel, totalCost, yearSpan } from './sales.js';
+import { amountKnown, earnings, platformLabelsFor, totalCost, yearSpan } from './sales.js';
 
 const amount = (value) => (value == null ? null : value / 100);
 const yesNo = (value) => (value == null ? null : value ? 'Yes' : 'No');
@@ -25,13 +25,13 @@ const saleColumns = (art) => [
   { header: 'Has photo', key: 'photo', width: 10 }
 ];
 
-function saleRow(sale, purchaseFor) {
+function saleRow(sale, purchaseFor, displayPlatform) {
   const linked = purchaseFor(sale.purchase_id);
   const withLink = { ...sale, linked_cost: linked?.cost };
   const known = amountKnown(sale);
   return {
     ...sale,
-    platform: platformLabel(sale.platform),
+    platform: displayPlatform(sale.platform),
     year: yearSpan(sale),
     entered: amount(sale.payout ?? sale.gross),
     costs: totalCost(withLink) ? amount(totalCost(withLink)) : null,
@@ -62,7 +62,8 @@ const purchaseColumns = [
 export function exportSheets({ sales, purchases, scope, exportedOn, only, allPurchases = purchases, allSales = sales }) {
   const purchaseFor = (id) => allPurchases.find((row) => row.id === id);
   const resold = new Set(allSales.map((sale) => sale.purchase_id).filter(Boolean));
-  const ledger = (name) => sales.filter((sale) => (sale.ledger ?? 'resale') === name).map((sale) => saleRow(sale, purchaseFor));
+  const displayPlatform = platformLabelsFor(allSales.map((sale) => sale.platform));
+  const ledger = (name) => sales.filter((sale) => (sale.ledger ?? 'resale') === name).map((sale) => saleRow(sale, purchaseFor, displayPlatform));
   const about = [
     ['Exported', exportedOn],
     ['What is included', scope],
