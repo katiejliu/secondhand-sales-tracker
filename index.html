@@ -130,7 +130,7 @@
             <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
             <div id="purchase-totals" class="purchase-totals"></div>
             <h3 class="purchase-years-title">By year</h3>
-            <p class="fineprint">Click a year to see what you bought. Purchases with an unknown cost are counted but not added to the total.</p>
+            <p class="fineprint">Items bought and money spent each year, newest first. Click a year to see what you bought. Purchases don't record a quantity, so each entry counts as one item (like counting rows in a spreadsheet); a haul entered as one line counts once. Entries with an unknown cost are counted as items but not added to the amount spent.</p>
             <div id="purchase-years" class="breakdown"></div>
             <h3 class="purchase-years-title">All purchases</h3>
             <div class="review-controls" id="purchase-review-controls" hidden>
@@ -142,8 +142,16 @@
         </div>
         <section class="panel data-tools" aria-labelledby="data-title">
           <p class="eyebrow">YOUR DATA</p>
-          <h2 id="data-title">Backup and accounts</h2>
+          <h2 id="data-title">Export, backup and accounts</h2>
           <p id="data-note" class="fineprint"></p>
+          <div class="export-tools">
+            <label>Export to Excel<select id="export-scope">
+              <option value="all">All my records</option>
+              <option value="filtered">Sales and paintings matching current filters</option>
+            </select></label>
+            <button type="button" class="button primary" id="export-excel">Export to Excel</button>
+          </div>
+          <p class="fineprint">Creates an .xlsx file in your browser with Sales, Paintings &amp; ornaments, Clothing purchases and an About sheet. Current filters use the period, platform, category and currency chosen above; purchases are always all included. Photos are not included.</p>
           <div class="row-actions">
             <button type="button" class="button subtle" id="download-backup" hidden>Download a backup file</button>
             <button type="button" class="button subtle" id="move-browser" hidden>Move this browser’s records into my account</button>

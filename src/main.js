@@ -216,6 +216,11 @@ function showPage(target, rows, page, setPage, render, empty, buildRow) {
   target.append(nav);
 }
 
+function currentFilters() {
+  const [start, end] = dateRange($('period').value, $('from').value, $('through').value);
+  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value };
+}
+
 function renderSales() {
   const period = $('period').value;
   const currency = $('currency-filter').value;
@@ -309,11 +314,11 @@ function renderPurchases() {
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
   $('purchase-years').replaceChildren(...(purchases.length ? purchasesByYear(purchases).map((entry) => {
     const totals = [...entry.totals].map(([currency, value]) => money(value, currency)).join(' + ') || money(0, 'USD');
-    const counts = `${entry.rows.length} purchase${entry.rows.length === 1 ? '' : 's'}${entry.unknown ? ` · ${entry.unknown} with unknown cost` : ''}`;
+    const counts = `${entry.rows.length} item${entry.rows.length === 1 ? '' : 's'} bought${entry.unknown ? ` · ${entry.unknown} with unknown cost` : ''}`;
     const summary = node('div', undefined, 'platform-row');
     const name = node('span', undefined, 'platform-name');
     name.append(node('strong', String(entry.year)), node('small', counts));
-    summary.append(name, node('span', totals, 'platform-avg'));
+    summary.append(name, node('span', `${totals} spent`, 'platform-avg'));
     const details = node('details', undefined, 'drill');
     const head = node('summary');
     head.append(summary);
@@ -1233,6 +1238,29 @@ function wire() {
   $('review-sales').onclick = () => markShownReviewed('sale');
   $('review-purchases').onclick = () => markShownReviewed('purchase');
   $('purchase-review-only').onchange = () => { purchasePage = 0; renderPurchases(); };
+  $('export-excel').onclick = () => dataAction(async () => {
+    const [{ buildXlsx }, { exportSheets }] = await Promise.all([import('./xlsx.js'), import('./export.js')]);
+    const filters = currentFilters();
+    const filtered = $('export-scope').value === 'filtered';
+    if (filtered && filters.start && filters.end && filters.start > filters.end) throw new Error('The start date must be on or before the end date.');
+    const chosen = filtered ? filterSales(sales, filters) : sales;
+    const period = $('period').selectedOptions[0].textContent;
+    const scope = filtered
+      ? `Sales and paintings matching: ${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? platformLabel(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}. Entries needing review are included and marked. All clothing purchases.`
+      : 'All sales, paintings & ornaments and clothing purchases in your account, in every currency.';
+    const file = buildXlsx(exportSheets({
+      sales: [...chosen].sort((a, b) => newestFirst(a, b)),
+      purchases: [...purchases].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on')),
+      scope, exportedOn: localDate()
+    }));
+    const url = URL.createObjectURL(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const link = node('a');
+    link.href = url;
+    link.download = `secondhand-${filtered ? 'filtered' : 'all'}-${localDate()}.xlsx`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    announce('data-status', `Excel file downloaded with ${chosen.length} sale${chosen.length === 1 ? '' : 's'} and ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}. It contains your private records; keep it somewhere safe.`);
+  });
   $('download-backup').onclick = () => dataAction(async () => {
     const backup = await store.exportBackup();
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
