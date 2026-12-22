@@ -308,7 +308,7 @@ function showRecovery() {
   $('login-form').hidden = true;
   $('reset-form').hidden = false;
   $('login-title').textContent = 'Reset your password.';
-  announce('status', 'Choose a new password with at least 12 characters.');
+  announce('status', 'Choose a new password.');
 }
 
 function closeRecovery() {
@@ -352,7 +352,6 @@ function startEntry(type, record, linked) {
   saleField('needs_review').checked = Boolean(editing?.needs_review);
   $('entry-review-label').hidden = !editing?.needs_review;
   updateAmountKind();
-  for (const key of costs) saleField(key).value = editing?.[key] ? (editing[key] / 100).toFixed(2) : '';
   $('unknown-date').hidden = !editing || Boolean(editing.sold_on);
   $('unknown-date').textContent = editing ? `This import is year-only (${editing.sale_year}). You can add the actual sale date.` : '';
 
@@ -408,11 +407,23 @@ function switchEntry() {
 
 function updateAmountKind() {
   const payout = saleField('amount_kind').value === 'payout';
-  saleField('fees').disabled = payout;
   $('entry-amount-label').textContent = payout ? 'Payout after platform fees' : 'Gross sale amount';
-  $('gross-help').textContent = payout
-    ? 'Already-deducted fees are not counted again. Record only costs you still paid out of that payout.'
-    : 'Amount before fees and costs. Include any shipping paid to you if you record your shipping cost below.';
+  $('gross-help').textContent = payout ? 'What you received after platform fees.' : 'Amount before platform fees.';
+  showKeptCosts();
+}
+
+function keptCosts() {
+  const payout = saleField('amount_kind').value === 'payout';
+  const linked = Boolean(purchaseFor($('link-purchase').value));
+  return Object.fromEntries(costs.map((key) => [key,
+    (key === 'fees' && payout) || (key === 'item_cost' && linked) ? 0 : editing?.[key] ?? 0]));
+}
+
+function showKeptCosts() {
+  const total = Object.values(keptCosts()).reduce((sum, value) => sum + value, 0);
+  $('kept-costs').hidden = !total;
+  $('kept-costs').textContent = total
+    ? `This sale keeps ${money(total, editing.currency)} in previously recorded costs, which still count toward net earnings.` : '';
 }
 
 function refreshSuggestion(form) {
@@ -435,10 +446,10 @@ function refreshLinks(selected = $('link-purchase').value) {
   selectOptions($('link-purchase'), [['', 'No linked purchase'], ...choices.map((purchase) =>
     [purchase.id, `${purchase.name} · ${purchaseDate(purchase)} · ${money(purchase.cost, purchase.currency)}`])], selected);
   const linked = purchaseFor($('link-purchase').value);
-  saleField('item_cost').disabled = Boolean(linked);
   $('link-help').textContent = linked
     ? `${money(linked.cost, linked.currency)} purchase cost will replace any manually entered original item cost. Linked sales are for one item.`
     : 'Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.';
+  showKeptCosts();
 }
 
 function showPhoto(photo) {
@@ -880,7 +891,6 @@ function wire() {
       if (captchaKey && !captchaToken) throw new Error('Complete the verification challenge first.');
       if (mode === 'signup') {
         if (!publicSignup) throw new Error('Public registration is not enabled.');
-        if (password.length < 12) throw new Error('Choose a password with at least 12 characters.');
         const signedIn = await store.signUp(email, password, captchaToken, base);
         announce('status', signedIn ? 'Account created. Your new ledger starts blank.'
           : 'If the address can be registered, check your inbox for a confirmation link.');
@@ -983,7 +993,7 @@ function wire() {
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
         gross: payout ? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
         purchase_id: purchase?.id ?? null,
-        ...Object.fromEntries(costs.map((key) => [key, cents(values.get(key) ?? '', true)]))
+        ...keptCosts()
       };
       if (photoValue !== undefined) record.photo = photoValue;
       void mutate(() => store.save(editing?.id, record), 'Sale saved. If it is not shown, check your current filters.', entry, 'sale-message');

@@ -22,7 +22,7 @@
       <section id="login" class="panel login" hidden aria-labelledby="login-title">
         <p class="eyebrow">PRIVATE SALES TRACKER</p>
         <h1 id="login-title">Welcome back.</h1>
-        <p>Sign in with the same account on your phone and computer.<span id="sign-up-hint" hidden> New here? Enter an email and a password of 12+ characters, then choose “Create a blank account”. Your records are private to your account.</span></p>
+        <p>Sign in with the same account on your phone and computer.<span id="sign-up-hint" hidden> New here? Enter an email and a password, then choose “Create a blank account”. Your records are private to your account.</span></p>
         <form id="login-form">
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -34,7 +34,7 @@
           </div>
         </form>
         <form id="reset-form" hidden>
-          <label>New password<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+          <label>New password<input name="password" type="password" autocomplete="new-password" required></label>
           <div class="auth-actions">
             <button class="button primary" type="submit">Set new password</button>
             <button class="button subtle" type="button" id="cancel-reset">Cancel and sign out</button>
@@ -166,20 +166,11 @@
             <label class="checkbox"><input type="radio" name="amount_kind" value="payout"> Payout after fees</label>
           </fieldset>
           <label><span id="entry-amount-label">Gross sale amount</span><input name="gross" inputmode="decimal" maxlength="11" placeholder="0.00" required aria-describedby="gross-help"></label>
-          <p id="gross-help" class="fineprint">Amount before fees and costs. Include any shipping paid to you if you record your shipping cost below.</p>
+          <p id="gross-help" class="fineprint">Amount before platform fees.</p>
           <label class="checkbox" id="entry-review-label" hidden><input type="checkbox" name="needs_review"> Still needs review</label>
           <label>Link a clothing purchase (optional)<select id="link-purchase" name="purchase_id"></select></label>
           <p id="link-help" class="fineprint">Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.</p>
-          <fieldset>
-            <legend>Optional costs</legend>
-            <div class="field-grid">
-              <label>Platform fees<input name="fees" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-              <label>Shipping you paid<input name="shipping" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-              <label>Original item cost<input name="item_cost" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-              <label>Other costs<input name="other" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
-            </div>
-            <p class="fineprint">Blank costs count as zero. Add them for a more complete net earnings figure.</p>
-          </fieldset>
+          <p id="kept-costs" class="fineprint" hidden></p>
           <label>Item photo (optional)<input id="photo-input" type="file" accept="image/*"></label>
           <p class="fineprint">JPEG, PNG, WebP or another image your browser can open. Max original size: 20 MB.</p>
           <div id="photo-controls" class="photo-controls" hidden>
