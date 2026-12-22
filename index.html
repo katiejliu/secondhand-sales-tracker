@@ -128,8 +128,16 @@
               <button type="button" class="button subtle" id="add-purchase">Add purchase</button>
             </div>
             <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
+            <div class="year-pick"><label>Year<select id="purchase-year"></select></label></div>
+            <section class="metrics" aria-label="Clothing purchases for the selected year" aria-live="polite">
+              <article class="metric featured"><p>Money spent</p><strong id="year-spent">—</strong><small id="year-spent-note">Known costs</small></article>
+              <article class="metric"><p>Items bought</p><strong id="year-items">—</strong><small>Each entry counts as 1</small></article>
+            </section>
+            <p class="fineprint" id="year-note"></p>
+            <p class="fineprint">Purchases marked <strong>✓ Resold</strong> are linked to a sale. A purchase without that mark may still have been resold; link it with <strong>Resell</strong> or from the sale form.</p>
+            <ul id="year-purchases" class="drill-list year-list" aria-label="Purchases in the selected year"></ul>
+            <h3 class="purchase-years-title">All years</h3>
             <div id="purchase-totals" class="purchase-totals"></div>
-            <h3 class="purchase-years-title">By year</h3>
             <p class="fineprint">Items bought and money spent each year, newest first. Click a year to see what you bought. Purchases don't record a quantity, so each entry counts as one item (like counting rows in a spreadsheet); a haul entered as one line counts once. Entries with an unknown cost are counted as items but not added to the amount spent.</p>
             <div id="purchase-years" class="breakdown"></div>
             <h3 class="purchase-years-title">All purchases</h3>

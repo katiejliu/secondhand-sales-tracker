@@ -307,7 +307,47 @@ function renderSales() {
     });
 }
 
+// Resold status comes only from a sale linked to the purchase; unlinked purchases may still have been resold.
+function resoldBadge(purchase) {
+  const sale = saleFor(purchase.id);
+  if (!sale) return null;
+  const amount = amountKnown(sale) ? ` for ${money(sale.payout ?? sale.gross, sale.currency)}` : '';
+  return node('span', `✓ Resold${amount}`, 'badge resold-badge');
+}
+
+function renderPurchaseYear() {
+  const pick = $('purchase-year');
+  const years = purchasesByYear(purchases);
+  const thisYear = new Date().getFullYear();
+  if (!years.some((entry) => entry.year === thisYear)) years.unshift({ year: thisYear, rows: [], totals: new Map(), unknown: 0 });
+  years.sort((a, b) => b.year - a.year);
+  selectOptions(pick, years.map((entry) => [String(entry.year), String(entry.year)]), pick.value || String(thisYear));
+  const entry = years.find((item) => String(item.year) === pick.value);
+  const spent = [...entry.totals].map(([currency, value]) => money(value, currency)).join(' + ') || money(0, 'USD');
+  $('year-spent').textContent = spent;
+  $('year-spent-note').textContent = entry.unknown ? `Plus ${entry.unknown} with unknown cost` : `In ${entry.year}`;
+  $('year-items').textContent = String(entry.rows.length);
+  $('year-note').textContent = entry.rows.length
+    ? 'Purchases don\'t record a quantity, so each entry counts as one item. A haul entered as one line counts once, so the true number of items may be higher.'
+    : `No clothing purchases recorded for ${entry.year} yet.`;
+  $('year-purchases').replaceChildren(...[...entry.rows].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on')).map((row) => {
+    const item = node('li');
+    const sold = saleFor(row.id);
+    if (sold) item.classList.add('resold');
+    const label = node('span', [row.name, row.source, purchaseDate(row)].filter(Boolean).join(' · '));
+    if (sold) label.append(' ', resoldBadge(row));
+    item.append(label, node('strong', row.cost == null ? 'Cost unknown' : money(row.cost, row.currency)));
+    if (sold) item.append(button('View sale', () => openSale(sold)));
+    const edit = button('Edit', () => openPurchase(row));
+    edit.classList.add('subtle');
+    edit.setAttribute('aria-label', `Edit ${row.name}`);
+    item.append(edit);
+    return item;
+  }));
+}
+
 function renderPurchases() {
+  renderPurchaseYear();
   const spending = new Map();
   for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + (row.cost ?? 0));
   $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
@@ -329,7 +369,9 @@ function renderPurchases() {
       const list = node('ul', undefined, 'drill-list');
       for (const row of [...entry.rows].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on'))) {
         const item = node('li');
-        item.append(node('span', `${row.name} · ${purchaseDate(row)}`), node('strong', row.cost == null ? 'Amount unknown' : money(row.cost, row.currency)));
+        const label = node('span', `${row.name} · ${purchaseDate(row)}`);
+        if (saleFor(row.id)) { item.classList.add('resold'); label.append(' ', resoldBadge(row)); }
+        item.append(label, node('strong', row.cost == null ? 'Amount unknown' : money(row.cost, row.currency)));
         const edit = button('Edit', () => openPurchase(row));
         edit.classList.add('subtle');
         edit.setAttribute('aria-label', `Edit ${row.name}`);
@@ -350,9 +392,11 @@ function renderPurchases() {
       const linked = saleFor(purchase.id);
       const actions = [button('Edit', () => openPurchase(purchase)),
         linked ? button('View sale', () => openSale(linked)) : button('Resell', () => openSale(null, purchase))];
-      const details = [purchase.source, purchase.category, purchaseDate(purchase), linked ? 'Resold' : 'Not linked'];
+      const details = [purchase.source, purchase.category, purchaseDate(purchase), linked ? null : 'No linked sale'].filter(Boolean);
       if (purchase.needs_review) details.push('Needs review');
-      return ledgerRow(purchase.name, details.join(' · '), purchase.cost == null ? 'Amount unknown' : money(purchase.cost, purchase.currency), actions);
+      const row = ledgerRow(purchase.name, details.join(' · '), purchase.cost == null ? 'Amount unknown' : money(purchase.cost, purchase.currency), actions);
+      if (linked) { row.classList.add('resold'); row.querySelector('.item-identity').append(resoldBadge(purchase)); }
+      return row;
     });
 }
 
@@ -1261,6 +1305,7 @@ function wire() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     announce('data-status', `Excel file downloaded with ${chosen.length} sale${chosen.length === 1 ? '' : 's'} and ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}. It contains your private records; keep it somewhere safe.`);
   });
+  $('purchase-year').onchange = renderPurchaseYear;
   $('download-backup').onclick = () => dataAction(async () => {
     const backup = await store.exportBackup();
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));

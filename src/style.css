@@ -187,3 +187,8 @@ fieldset .fineprint { margin-top: .45rem; }
 .platform-head { color: var(--muted); font-size: .75rem; font-weight: 650; padding: .3rem .25rem; border-bottom: 1px solid var(--border); }
 
 .purchase-years-title { font-size: .95rem; margin: 1rem 0 .3rem; }
+.year-pick { max-width: 10rem; margin: .4rem 0 .6rem; }
+.year-list { margin-bottom: .6rem; }
+.resold-badge { color: #fff; background: var(--green); border-color: var(--green); margin-left: .2rem; }
+.ledger-row.resold, .drill-list li.resold { background: #eaf3e6; box-shadow: inset 4px 0 0 var(--green); padding-left: .5rem; border-radius: 6px; }
+.ledger-row.resold .item-identity { display: grid; gap: .2rem; justify-items: start; }
