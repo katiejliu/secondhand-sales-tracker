@@ -879,10 +879,11 @@ function wire() {
       const captchaToken = captchaKey ? (await captcha).token() : undefined;
       if (captchaKey && !captchaToken) throw new Error('Complete the verification challenge first.');
       if (mode === 'signup') {
-        if (!publicSignup || !captchaKey) throw new Error('Public registration is not enabled.');
+        if (!publicSignup) throw new Error('Public registration is not enabled.');
         if (password.length < 12) throw new Error('Choose a password with at least 12 characters.');
-        await store.signUp(email, password, captchaToken, base);
-        announce('status', 'If the address can be registered, check your inbox for a confirmation link.');
+        const signedIn = await store.signUp(email, password, captchaToken, base);
+        announce('status', signedIn ? 'Account created. Your new ledger starts blank.'
+          : 'If the address can be registered, check your inbox for a confirmation link.');
       } else if (mode === 'reset') {
         await store.resetEmail(email, captchaToken, base);
         announce('status', 'If an account exists for that email, a password reset link will be sent.');
@@ -1125,7 +1126,7 @@ try {
   if (store.local) updateMode('local');
   else {
     announce('status', 'Checking sign-in…');
-    $('sign-up').hidden = !publicSignup || !captchaKey;
+    $('sign-up').hidden = $('sign-up-hint').hidden = !publicSignup;
     if (captchaKey) {
       $('auth-captcha').hidden = false;
       captcha = loadCaptcha($('auth-captcha'), captchaKey);

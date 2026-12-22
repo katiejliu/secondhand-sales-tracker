@@ -193,7 +193,7 @@ export function openStore(url, key, privateMode = false) {
       unwrap(await client.auth.signInWithPassword({ email, password, options: { captchaToken } }));
     },
     async signUp(email, password, captchaToken, emailRedirectTo) {
-      unwrap(await client.auth.signUp({ email, password, options: { captchaToken, emailRedirectTo } }));
+      return Boolean(unwrap(await client.auth.signUp({ email, password, options: { captchaToken, emailRedirectTo } })).session);
     },
     async resetEmail(email, captchaToken, redirectTo) {
       unwrap(await client.auth.resetPasswordForEmail(email, { captchaToken, redirectTo }));

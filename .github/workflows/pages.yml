@@ -25,10 +25,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # No Supabase settings are provided, so the site is a blank ledger stored in each visitor's browser.
+      # The Supabase project URL and publishable key are public client settings; data is protected by row-level security.
       - run: npm run build
         env:
-          VITE_LOCAL_PRIVATE: 'true'
+          VITE_SUPABASE_URL: https://ulqvpbkgqdigudrggvgc.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_dCZFENkTHDV_Selp_FiUFQ_g1IGB0or
+          VITE_PUBLIC_SIGNUP: 'true'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
