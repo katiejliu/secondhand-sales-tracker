@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createAuthSession } from './auth-session.js';
 import { localDate } from './sales.js';
 
 const demoKey = 'secondhand-fictional-demo-v1';
@@ -171,10 +171,10 @@ export function openStore(url, key, privateMode = false) {
   if (privateMode) throw new Error('Choose private local mode or Supabase sync, not both.');
   if (!url || !key) throw new Error('Configure both the Supabase URL and publishable key, or clear both for demo mode.');
   if (!key.startsWith('sb_publishable_')) throw new Error('Use a Supabase publishable key (sb_publishable_), never a secret or service-role key.');
-  const client = createClient(url, key);
-  const sales = () => client.from('sales');
-  const purchases = () => client.from('purchases');
-  const archives = () => client.from('workbook_archives');
+  const auth = createAuthSession(url, key);
+  const sales = () => auth.client.from('sales');
+  const purchases = () => auth.client.from('purchases');
+  const archives = () => auth.client.from('workbook_archives');
   async function allPages(startQuery) {
     const records = [];
     for (let offset = 0; ; offset += pageSize) {
@@ -187,22 +187,22 @@ export function openStore(url, key, privateMode = false) {
     local: false,
     demo: false,
     onAuthChange(callback) {
-      client.auth.onAuthStateChange((event, session) => setTimeout(() => callback(session?.user.id ?? null, event), 0));
+      auth.onAuthChange(callback);
     },
-    async signIn(email, password, captchaToken) {
-      unwrap(await client.auth.signInWithPassword({ email, password, options: { captchaToken } }));
+    async signIn(email, password, captchaToken, remember) {
+      await auth.signIn(email, password, captchaToken, remember);
     },
-    async signUp(email, password, captchaToken, emailRedirectTo) {
-      return Boolean(unwrap(await client.auth.signUp({ email, password, options: { captchaToken, emailRedirectTo } })).session);
+    async signUp(email, password, captchaToken, emailRedirectTo, remember) {
+      return auth.signUp(email, password, captchaToken, emailRedirectTo, remember);
     },
     async resetEmail(email, captchaToken, redirectTo) {
-      unwrap(await client.auth.resetPasswordForEmail(email, { captchaToken, redirectTo }));
+      unwrap(await auth.client.auth.resetPasswordForEmail(email, { captchaToken, redirectTo }));
     },
     async updatePassword(password) {
-      unwrap(await client.auth.updateUser({ password }));
+      unwrap(await auth.client.auth.updateUser({ password }));
     },
     async signOut() {
-      unwrap(await client.auth.signOut({ scope: 'local' }));
+      await auth.signOut();
     },
     async list() {
       return allPages(() => sales().select(fields)

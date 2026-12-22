@@ -1106,14 +1106,14 @@ function wire() {
       if (captchaKey && !captchaToken) throw new Error('Complete the verification challenge first.');
       if (mode === 'signup') {
         if (!publicSignup) throw new Error('Public registration is not enabled.');
-        const signedIn = await store.signUp(email, password, captchaToken, base);
+        const signedIn = await store.signUp(email, password, captchaToken, base, values.has('remember'));
         announce('status', signedIn ? 'Account created. Your new ledger starts blank.'
           : 'If the address can be registered, check your inbox for a confirmation link.');
       } else if (mode === 'reset') {
         await store.resetEmail(email, captchaToken, base);
         announce('status', 'If an account exists for that email, a password reset link will be sent.');
       } else {
-        await store.signIn(email, password, captchaToken);
+        await store.signIn(email, password, captchaToken, values.has('remember'));
       }
       form.reset();
     } catch (error) {
