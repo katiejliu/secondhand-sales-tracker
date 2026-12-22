@@ -1,6 +1,12 @@
 # Secondhand sales tracker
 
-Secondhand is a mobile-friendly ledger for marketplace sales and clothing purchases. It runs locally with fictional records or syncs across devices using your own Supabase account. Nothing has been deployed or imported: you choose what goes into your tracker.
+Secondhand is a mobile-friendly ledger for marketplace sales and clothing purchases. It runs locally with fictional records or syncs across devices using your own Supabase account. No sales data is included in this repository: you choose what goes into your tracker.
+
+## Live site
+
+**https://katiejliu.github.io/secondhand-sales-tracker/** is built from `main` by `.github/workflows/pages.yml`.
+
+The live site currently runs as a **Private local** ledger: it starts blank, and anything you enter, import or archive is saved only in that browser on that device. There are no accounts, nothing is uploaded, and your phone and computer won't see each other's entries. Clearing site data for `katiejliu.github.io` deletes those records, so keep your original spreadsheet. Sign-in and phone/computer sync start working once a Supabase project is set up (see below) and its URL and publishable key are added to the build.
 
 ## Try it locally without an account
 
