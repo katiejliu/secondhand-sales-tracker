@@ -39,7 +39,9 @@ test('whole-year filters include year-only records without assigning a false mon
 });
 
 test('category suggestions apply clear item keywords without guessing ambiguous listings', () => {
-  assert.equal(suggestCategory('Vintage brown leather loafers'), 'Clothing');
+  assert.equal(suggestCategory('Vintage brown leather loafers'), 'Shoes');
+  assert.equal(suggestCategory('Estée Lauder mascara'), 'Makeup');
+  assert.equal(suggestCategory('Pearl earrings'), 'Accessories');
   assert.equal(suggestCategory('Rubber tree plant'), 'Plants & garden');
   assert.equal(suggestCategory('Brown wool coat'), 'Clothing');
   assert.equal(suggestCategory('Coat and lamp bundle'), null);

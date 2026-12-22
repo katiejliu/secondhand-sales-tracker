@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, fallbackCategory, purchasesByYear, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, fallbackCategory, isClothing, purchasesByYear, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -153,7 +153,7 @@ function renderPlatforms(reports, currency) {
     return details;
   }) : [node('p', 'Platform averages appear here as you log sales.', 'empty')]));
   const uncounted = stats.reduce((sum, [, row]) => sum + row.uncounted, 0);
-  $('platforms-note').textContent = `Averages are per item: amount made ÷ items sold, using sales with a known quantity and amount. Clothing uses the Clothing category.${uncounted ? ` ${uncounted} sale${uncounted === 1 ? '' : 's'} without a known quantity or amount ${uncounted === 1 ? 'is' : 'are'} left out of the averages.` : ''}`;
+  $('platforms-note').textContent = `Averages are per item: amount made ÷ items sold, using sales with a known quantity and amount. Clothing includes the Clothing and Shoes categories.${uncounted ? ` ${uncounted} sale${uncounted === 1 ? '' : 's'} without a known quantity or amount ${uncounted === 1 ? 'is' : 'are'} left out of the averages.` : ''}`;
 }
 
 function renderChoices() {
@@ -246,7 +246,7 @@ function renderSales() {
   $('sale-count').textContent = `${visible.length} sale${visible.length === 1 ? '' : 's'}${review.length ? ` · ${review.length} to review` : ''}`;
   $('sales-review-controls').hidden = !review.length && !$('review-only').checked && !$('include-unreviewed').checked;
   $('clothing-reused').textContent = invalid ? '—' : String(reports.reduce((sum, sale) =>
-    sum + (sale.category.toLowerCase() === 'clothing' ? (sale.quantity ?? 0) : 0), 0));
+    sum + (isClothing(sale.category) ? (sale.quantity ?? 0) : 0), 0));
   $('purchases-resold').textContent = invalid ? '—' : String(reports.filter((sale) => sale.purchase_id).length);
   const reuse = invalid ? [] : reuseByYear(reports);
   $('reuse-years').replaceChildren(...(reuse.length ? reuse.map((row) => {

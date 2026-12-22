@@ -7,14 +7,18 @@ const platformAliases = { 'marketplace-local': 'Facebook Marketplace - local', '
 export const normalizePlatform = (platform) => platformAliases[platform.trim().toLowerCase()] ?? platform.trim();
 // Unknown quantities default to one item; this note keeps that assumption visible.
 export const quantityAssumed = 'Quantity assumed 1 (not recorded)';
-export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc'];
+export const categories = ['Clothing', 'Shoes', 'Accessories', 'Makeup', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc'];
 // Used when no category is given or suggested.
 export const fallbackCategory = 'Misc';
+// Shoes are worn items, so they count with clothing in reuse counts and clothing averages.
+export const isClothing = (category) => ['clothing', 'shoes'].includes(category?.toLowerCase());
 export const costs = ['fees', 'shipping', 'item_cost', 'other'];
 
 const categoryWords = {
-  Clothing: /\b(shirts?|t[\s-]?shirts?|tees?|tops?|skirts?|dress(es)?|blouses?|blazers?|coats?|jackets?|jeans|pants|trousers|shorts|sweaters?|cardigans?|hoodies?|leggings|shoes?|sneakers?|boots?|sandals?|loafers?|heels?)\b/i,
-  'Accessories & beauty': /\b(handbags?|bags?|totes?|necklaces?|earrings?|bracelets?|jewelry|belts?|scarves|scarfs?|sunglasses|purses?|wallets?|hats?|beanies?|perfumes?|lipsticks?|lip ?gloss|mascara|makeup|skincare|eyeshadows?|serums?)\b/i,
+  Clothing: /\b(shirts?|t[\s-]?shirts?|tees?|tops?|skirts?|dress(es)?|blouses?|blazers?|coats?|jackets?|jeans|pants|trousers|shorts|sweaters?|cardigans?|hoodies?|leggings)\b/i,
+  Shoes: /\b(shoes?|sneakers?|boots?|booties|sandals?|loafers?|heels?|clogs?|flats|jordans|converse)\b/i,
+  Accessories: /\b(handbags?|bags?|totes?|necklaces?|earrings?|bracelets?|jewelry|belts?|scarves|scarfs?|sunglasses|purses?|wallets?|hats?|beanies?|chokers?|headbands?|bandanas?|clutch(es)?)\b/i,
+  Makeup: /\b(lipsticks?|lip ?gloss(es)?|lip ?liners?|mascara|makeup|eyeshadows?|eye ?liners?|blush|bronzers?|foundation|concealer)\b/i,
   Home: /\b(lamps?|vases?|curtains?|rugs?|cushions?|dinnerware|plates?|mugs?|candles?|mirrors?|tables?|chairs?|sofas?|dressers?|desks?|bookcases?|shel(f|ves)|stools?|cabinets?|blenders?|heaters?|blankets?|decor)\b/i,
   'Plants & garden': /\b(plants?|succulents?|pots?|planters?|philodendrons?|ferns?|cuttings?|seeds?)\b/i,
   Electronics: /\b(laptops?|macbook|phones?|tablets?|monitors?|headphones?|earpods|speakers?|keyboards?|chargers?|cameras?|tvs?|routers?)\b/i,
@@ -77,7 +81,7 @@ export const yearSpan = (sale) => sale.sale_year_end ? `${sale.sale_year}–${sa
 export function reuseByYear(sales) {
   const years = new Map();
   for (const sale of sales) {
-    if (sale.category.toLowerCase() !== 'clothing') continue;
+    if (!isClothing(sale.category)) continue;
     const key = yearSpan(sale);
     const row = years.get(key) ?? { year: key, sort: sale.sale_year_end ?? sale.sale_year, items: 0, unknown: 0 };
     if (sale.quantity === null || sale.quantity === undefined) row.unknown++;
@@ -110,7 +114,7 @@ export function platformStats(sales) {
     else {
       row.items += sale.quantity;
       row.itemAmount += earnings(sale);
-      if (sale.category.toLowerCase() === 'clothing') {
+      if (isClothing(sale.category)) {
         row.clothingItems += sale.quantity;
         row.clothingAmount += earnings(sale);
       }
