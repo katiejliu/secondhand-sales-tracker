@@ -90,6 +90,11 @@ textarea { resize: vertical; }
 .reuse-stats div { display: grid; padding: .2rem .65rem; border-left: 1px solid #ccd7bd; gap: .2rem; }
 .reuse-stats strong { color: var(--green); font: 1.8rem Georgia, serif; }
 .reuse-stats span { color: var(--muted); font-size: .8rem; }
+.reuse-years { grid-column: 1 / -1; }
+.reuse-years h3 { font-size: .9rem; margin: 0 0 .4rem; }
+.reuse-years ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .45rem; }
+.reuse-years li { background: #fff; border: 1px solid #ccd7bd; border-radius: 999px; padding: .25rem .7rem; font-size: .85rem; }
+.reuse-years li small { color: var(--muted); }
 .ledger-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.2rem, auto) auto; align-items: center; gap: .75rem; border-top: 1px solid var(--border); padding: .6rem 0; min-height: 62px; }
 .ledger-row:last-child { padding-bottom: 0; }
 .ledger-row > strong { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

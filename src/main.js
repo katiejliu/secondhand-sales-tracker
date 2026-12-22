@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platformStats, platforms, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platformStats, platforms, reuseByYear, suggestCategory, totalCost, totals, trend, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -249,6 +249,12 @@ function renderSales() {
   $('clothing-reused').textContent = invalid ? '—' : String(reports.reduce((sum, sale) =>
     sum + (sale.category.toLowerCase() === 'clothing' ? (sale.quantity ?? 0) : 0), 0));
   $('purchases-resold').textContent = invalid ? '—' : String(reports.filter((sale) => sale.purchase_id).length);
+  const reuse = invalid ? [] : reuseByYear(reports);
+  $('reuse-years').replaceChildren(...(reuse.length ? reuse.map((row) => {
+    const item = node('li', `${row.year}: ${row.items} item${row.items === 1 ? '' : 's'}`);
+    if (row.unknown) item.append(' ', node('small', `+ ${row.unknown} sale${row.unknown === 1 ? '' : 's'} with unknown quantity`));
+    return item;
+  }) : [node('li', 'No clothing sales for these filters.')]));
 
   const months = reports.length ? trend(reports, start, end).map(([month, value]) => {
     const [year, part] = month.split('-');

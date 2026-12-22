@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amountKnown, cents, platformStats, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { amountKnown, cents, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -99,4 +99,14 @@ test('platform averages are per known item and keep clothing separate', () => {
   ]).get('Depop');
   assert.deepEqual({ items: stats.items, itemAmount: stats.itemAmount, clothingItems: stats.clothingItems, clothingAmount: stats.clothingAmount, uncounted: stats.uncounted },
     { items: 3, itemAmount: 3000, clothingItems: 2, clothingAmount: 2000, uncounted: 1 });
+});
+
+test('reuseByYear keeps year ranges whole and separates unknown quantities', () => {
+  assert.deepEqual(reuseByYear([
+    { category: 'Clothing', sale_year: 2025, quantity: 2 },
+    { category: 'Clothing', sale_year: 2025, quantity: null },
+    { category: 'Home', sale_year: 2025, quantity: 5 },
+    { category: 'Clothing', sale_year: 2014, sale_year_end: 2015, quantity: 3 },
+    { category: 'Clothing', sale_year: 2026, quantity: 1 }
+  ]).map(({ year, items, unknown }) => [year, items, unknown]), [['2026', 1, 0], ['2025', 2, 1], ['2014–2015', 3, 0]]);
 });

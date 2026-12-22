@@ -101,11 +101,15 @@
         </section>
         <section class="panel reuse" aria-labelledby="reuse-title">
           <div><p class="eyebrow">KEEPING ITEMS IN USE</p><h2 id="reuse-title">Reuse activity</h2>
-            <p class="fineprint" id="reuse-note">Counts reflect the current filters and known quantities. Resale does not necessarily replace a new purchase, so these are not estimates of water, carbon, or waste saved.</p>
+            <p class="fineprint" id="reuse-note">Counts reflect the current filters and known quantities. Resale does not necessarily replace a new purchase, and many entries are bundles without garment types or weights, so no water, carbon, or waste savings are estimated.</p>
           </div>
           <div class="reuse-stats" aria-describedby="reuse-note">
-            <div><strong id="clothing-reused">—</strong><span>clothing items resold</span></div>
+            <div><strong id="clothing-reused">—</strong><span>clothing items given a new home</span></div>
             <div><strong id="purchases-resold">—</strong><span>tracked purchases resold</span></div>
+          </div>
+          <div class="reuse-years">
+            <h3>Clothing rehomed by year</h3>
+            <ul id="reuse-years"></ul>
           </div>
         </section>
         <section class="panel ledger" aria-labelledby="sales-title">
@@ -176,7 +180,7 @@
           </div>
           <p id="unknown-date" class="fineprint" hidden></p>
           <label>Marketplace listing link (optional)<input name="listing_url" type="url" inputmode="url" maxlength="2048" placeholder="https://…" aria-describedby="listing-help"></label>
-          <p id="listing-help" class="fineprint">Paste an HTTPS listing URL. The tracker will not connect to your marketplace account or fetch the listing.</p>
+          <p id="listing-help" class="fineprint">Paste an HTTPS listing URL. The tracker will not connect to your marketplace account or fetch the listing, so it cannot pull the listing photo. Save the photo from the listing and add it under Item photo.</p>
           <input type="hidden" name="amount_kind" value="payout">
           <label>Amount you made<input name="gross" inputmode="decimal" maxlength="11" placeholder="0.00" required aria-describedby="gross-help"></label>
           <p id="gross-help" class="fineprint">What you got for the item after any platform fees. This is not profit unless you subtract what you paid; you can note what you paid below.</p>

@@ -64,6 +64,20 @@ export function cents(value, optional = false, allowNegative = false) {
 export const yearSpan = (sale) => sale.sale_year_end ? `${sale.sale_year}–${sale.sale_year_end}` : String(sale.sale_year);
 
 // Item-weighted averages per platform. Sales without a known quantity or amount are counted separately, not guessed.
+// Clothing items resold per year (or year range), newest first; ranges are never split across years.
+export function reuseByYear(sales) {
+  const years = new Map();
+  for (const sale of sales) {
+    if (sale.category.toLowerCase() !== 'clothing') continue;
+    const key = yearSpan(sale);
+    const row = years.get(key) ?? { year: key, sort: sale.sale_year_end ?? sale.sale_year, items: 0, unknown: 0 };
+    if (sale.quantity === null || sale.quantity === undefined) row.unknown++;
+    else row.items += sale.quantity;
+    years.set(key, row);
+  }
+  return [...years.values()].sort((a, b) => b.sort - a.sort || b.year.localeCompare(a.year));
+}
+
 export function platformStats(sales) {
   const stats = new Map();
   for (const sale of sales) {
