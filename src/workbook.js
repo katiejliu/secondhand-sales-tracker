@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
-import { normalizePlatform } from './sales.js';
+import { normalizePlatform, quantityAssumed } from './sales.js';
 
 const supported = new Set(['2025', '2026']);
 const headers = ['place', 'price', 'number of items', 'mine', 'clothing?'];
@@ -19,12 +19,13 @@ export function mapWorkbookRows(rows, sheet) {
     if (!'ABCDE'.split('').some((key) => row[key]?.trim())) continue;
     const platform = row.A?.trim() ? normalizePlatform(row.A) : undefined;
     const gross = Number(row.B) * 100;
-    const quantity = row.C?.trim() ? Number(row.C) : null;
+    const quantity = row.C?.trim() ? Number(row.C) : 1;
+    const assumed = !row.C?.trim();
     const mine = marker(row.D);
     const clothing = marker(row.E);
     if (!platform || platform.length > 40 || !row.B?.trim() || !Number.isSafeInteger(Math.round(gross)) ||
         gross < 0 || gross > 999999999 || Math.abs(gross - Math.round(gross)) > 1e-5 ||
-        (quantity !== null && (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999)) ||
+        (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) ||
         typeof mine !== 'boolean' || typeof clothing !== 'boolean' || !/^[1-9]\d{0,5}$/.test(row.rowNumber)) {
       invalid++;
       continue;
@@ -33,7 +34,7 @@ export function mapWorkbookRows(rows, sheet) {
       name: `Imported sale · ${sheet} row ${row.rowNumber}`, platform,
       category: clothing ? 'Clothing' : 'Uncategorized',
       sourceDescription: row.F?.trim() || null,
-      sold_on: null, sale_year: Number(sheet), quantity, mine, gross: Math.round(gross),
+      sold_on: null, sale_year: Number(sheet), quantity, mine, ...(assumed ? { notes: quantityAssumed } : {}), gross: Math.round(gross),
       fees: 0, shipping: 0, item_cost: 0, other: 0, import_key: `${sheet}:${row.rowNumber}`
     });
   }

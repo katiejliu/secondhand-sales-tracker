@@ -292,6 +292,7 @@ function renderSales() {
       const details = [platformLabel(sale.platform), sale.category, sale.sold_on ? dateLabel(sale.sold_on) : yearLabel(sale)];
       if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
       if (sale.mine === false) details.push('Not mine');
+      if (sale.sold_in_nc === true) details.push('Sold from NC');
       if (sale.purchase_id) details.push('Linked purchase');
       if (totalCost(sale)) details.push(`${money(totalCost(sale), sale.currency)} recorded costs subtracted`);
       if (sale.customer) details.push(`Customer: ${sale.customer}`);
@@ -426,6 +427,10 @@ function startEntry(type, record, linked) {
   saleField('quantity').value = editing ? (editing.quantity ?? '') : 1;
   saleField('quantity').required = !editing || editing.quantity !== null;
   saleField('currency').value = currency;
+  const nc = $('sold-in-nc');
+  nc.checked = editing?.sold_in_nc === true;
+  nc.dataset.touched = '';
+  $('nc-help').hidden = !(editing && editing.sold_in_nc == null);
   saleField('mine').value = editing ? editing.mine === null ? '' : editing.mine ? 'yes' : 'no' : 'yes';
   saleField('gross').value = editing && amountKnown(editing) ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
   saleField('amount_kind').value = editing && editing.payout == null && editing.gross != null ? 'gross' : 'payout';
@@ -1080,6 +1085,7 @@ function wire() {
       if (task === photoTask) setPhotoBusy(false);
     }
   };
+  $('sold-in-nc').onchange = () => { $('sold-in-nc').dataset.touched = 'yes'; $('nc-help').hidden = true; };
   $('remove-photo').onclick = () => {
     photoTask++;
     photoValue = null;
@@ -1106,6 +1112,7 @@ function wire() {
         sale_year: date ? Number(date.slice(0, 4)) : editing.sale_year, sale_year_end: date ? null : editing?.sale_year_end ?? null,
         currency: values.get('currency'),
         quantity, mine: values.get('mine') === '' ? null : values.get('mine') === 'yes',
+        sold_in_nc: editing && editing.sold_in_nc == null && !$('sold-in-nc').dataset.touched ? null : values.has('sold_in_nc'),
         gross: payout ? editing?.gross ?? 0 : amount, payout: payout ? amount : null, needs_review: values.has('needs_review'),
         purchase_id: purchase?.id ?? null, ledger: values.get('ledger'),
         customer: values.get('customer').trim() || null, notes: values.get('notes').trim() || null,

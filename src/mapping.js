@@ -130,12 +130,12 @@ export function mapSheet(workbook, mapping) {
       continue;
     }
     const quantityText = mapping.quantityCol ? cells[mapping.quantityCol]?.value?.trim() : '';
-    const quantity = !mapping.quantityCol ? 1
-      : /^\d+(\.0+)?$/.test(quantityText ?? '') && Number(quantityText) >= 1 && Number(quantityText) <= 9999 ? Number(quantityText) : null;
+    const knownQuantity = /^\d+(\.0+)?$/.test(quantityText ?? '') && Number(quantityText) >= 1 && Number(quantityText) <= 9999;
+    const quantity = knownQuantity ? Number(quantityText) : 1;
     const platform = (mapping.platformCol ? cells[mapping.platformCol]?.value?.trim() : '') || mapping.platform || 'Unspecified';
     records.push({
       name, description, platform: platform.slice(0, 40), category: mapping.category || 'Uncategorized',
-      sold_on: date, sale_year: year, quantity, mine: null,
+      sold_on: date, sale_year: year, quantity, mine: null, ...(mapping.quantityCol && !knownQuantity ? { notes: quantityAssumed } : {}),
       gross: mapping.amountKind === 'gross' ? cents : 0, payout: mapping.amountKind === 'gross' ? null : cents,
       fees: 0, shipping: 0, item_cost: 0, other: 0, needs_review: true, import_key: importKey
     });

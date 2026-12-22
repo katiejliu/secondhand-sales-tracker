@@ -75,6 +75,8 @@ alter table public.sales drop constraint if exists sales_year_range_check;
 alter table public.sales add constraint sales_year_range_check check (sale_year_end is null or (sold_on is null and sale_year_end between sale_year + 1 and sale_year + 5));
 -- Category before the category consolidation, kept so the change can be reviewed or reversed.
 alter table public.sales add column if not exists original_category text;
+-- Whether the item was sold from North Carolina; null means it was not recorded.
+alter table public.sales add column if not exists sold_in_nc boolean;
 -- Negative amounts record refunds or money paid out; they are kept as recorded.
 alter table public.sales drop constraint if exists sales_payout_check;
 alter table public.sales add constraint sales_payout_check check (payout between -999999999 and 999999999);
@@ -88,9 +90,9 @@ revoke all on public.sales from public, anon, authenticated;
 revoke all on public.purchases from public, anon, authenticated;
 revoke all on public.workbook_archives from public, anon, authenticated;
 grant select, delete on public.sales to authenticated;
-grant insert (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, import_key, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant insert (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, import_key, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
-grant update (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant update (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
 grant select, delete on public.purchases to authenticated;
 grant insert (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review, import_key) on public.purchases to authenticated;

@@ -57,8 +57,9 @@ test('workbook rows retain year, quantity and ownership but do not infer a date 
   assert.deepEqual(records.map(({ sold_on, sale_year, quantity, mine, category, gross, item_cost, import_key }) =>
     [sold_on, sale_year, quantity, mine, category, gross, item_cost, import_key]), [
     [null, 2025, 3, true, 'Uncategorized', 2550, 0, '2025:2'],
-    [null, 2025, null, false, 'Clothing', 2550, 0, '2025:3']
+    [null, 2025, 1, false, 'Clothing', 2550, 0, '2025:3']
   ]);
+  assert.deepEqual(records.map((row) => row.notes), [undefined, 'Quantity assumed 1 (not recorded)']);
   assert.throws(() => mapWorkbookRows([{ ...header, A: 'different' }, base], '2025'), /header/);
 });
 

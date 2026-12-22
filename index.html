@@ -173,6 +173,8 @@
             <label>Date sold<input name="sold_on" type="date" min="1900-01-01" max="9999-12-31" required></label>
             <label>Currency<select name="currency" id="sale-currency"></select></label>
             <label>Items in this sale<input name="quantity" type="number" step="1" min="1" max="9999" required></label>
+            <label class="checkbox"><input type="checkbox" name="sold_in_nc" id="sold-in-nc"> Sold from North Carolina</label>
+            <p id="nc-help" class="fineprint" hidden>Not recorded for this entry. Leave it as is to keep it unrecorded, or tick or untick it to record an answer.</p>
             <label>Ownership<select name="mine"><option value="yes">Mine</option><option value="no">Not mine</option><option value="">Unspecified</option></select></label>
           </div>
           <p id="sale-suggestion" class="fineprint" aria-live="polite"></p>

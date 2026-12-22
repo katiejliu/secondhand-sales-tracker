@@ -5,6 +5,8 @@ export const legacyPlatforms = { 'Facebook Marketplace': 'Facebook Marketplace (
 export const platformLabel = (platform) => legacyPlatforms[platform] ?? platform;
 const platformAliases = { 'marketplace-local': 'Facebook Marketplace - local', 'marketplace-shipping': 'Facebook Marketplace - shipping' };
 export const normalizePlatform = (platform) => platformAliases[platform.trim().toLowerCase()] ?? platform.trim();
+// Unknown quantities default to one item; this note keeps that assumption visible.
+export const quantityAssumed = 'Quantity assumed 1 (not recorded)';
 export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc', 'Uncategorized'];
 export const costs = ['fees', 'shipping', 'item_cost', 'other'];
 
