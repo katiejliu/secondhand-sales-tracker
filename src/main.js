@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, normalizePlatform, platformLabel, platformStats, platforms, legacyPlatforms, reuseByYear, suggestCategory, fallbackCategory, purchasesByYear, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -307,6 +307,34 @@ function renderPurchases() {
   for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + (row.cost ?? 0));
   $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
+  $('purchase-years').replaceChildren(...(purchases.length ? purchasesByYear(purchases).map((entry) => {
+    const totals = [...entry.totals].map(([currency, value]) => money(value, currency)).join(' + ') || money(0, 'USD');
+    const counts = `${entry.rows.length} purchase${entry.rows.length === 1 ? '' : 's'}${entry.unknown ? ` · ${entry.unknown} with unknown cost` : ''}`;
+    const summary = node('div', undefined, 'platform-row');
+    const name = node('span', undefined, 'platform-name');
+    name.append(node('strong', String(entry.year)), node('small', counts));
+    summary.append(name, node('span', totals, 'platform-avg'));
+    const details = node('details', undefined, 'drill');
+    const head = node('summary');
+    head.append(summary);
+    details.append(head);
+    details.addEventListener('toggle', () => {
+      if (!details.open || details.dataset.filled) return;
+      details.dataset.filled = 'yes';
+      const list = node('ul', undefined, 'drill-list');
+      for (const row of [...entry.rows].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on'))) {
+        const item = node('li');
+        item.append(node('span', `${row.name} · ${purchaseDate(row)}`), node('strong', row.cost == null ? 'Amount unknown' : money(row.cost, row.currency)));
+        const edit = button('Edit', () => openPurchase(row));
+        edit.classList.add('subtle');
+        edit.setAttribute('aria-label', `Edit ${row.name}`);
+        item.append(edit);
+        list.append(item);
+      }
+      details.append(list);
+    });
+    return details;
+  }) : []));
   const purchaseReview = purchases.filter((row) => row.needs_review);
   $('purchase-review-controls').hidden = !purchaseReview.length && !$('purchase-review-only').checked;
   const ordered = ($('purchase-review-only').checked ? purchaseReview : [...purchases])
@@ -615,10 +643,10 @@ function reportImport() {
       const suggestion = suggestCategory(sourceDescription);
       return {
         ...row, description: sourceDescription,
-        category: row.category === 'Uncategorized' && suggestion && suggestion !== 'Clothing' ? suggestion : row.category
+        category: row.category === fallbackCategory && suggestion && suggestion !== 'Clothing' ? suggestion : row.category
       };
     }) ?? [];
-  const uncategorized = rows.filter((row) => row.category === 'Uncategorized').length;
+  const uncategorized = rows.filter((row) => row.category === fallbackCategory).length;
   const longDescriptions = workbook?.records.filter((row) =>
     (row.mine || $('import-all').checked) && row.sourceDescription?.length > 1000).length ?? 0;
   const linkedText = !workbook ? '' : isCsv
@@ -627,7 +655,7 @@ function reportImport() {
     `${workbook.records.length - rows.length} not-mine rows excluded; ${workbook.invalid} invalid rows skipped. ` +
     `Not counted as sales (${workbook.skipped.length} sheets): ${workbook.skipped.join(', ') || 'none'}. ` +
     'Imported workbook amounts are flagged for review and excluded from reports by default. Verify any payout/gross exceptions and missing dates or quantities.';
-  announce('import-summary', linkedText ? `${linkedText} ${uncategorized} sales will stay Uncategorized for review.${
+  announce('import-summary', linkedText ? `${linkedText} ${uncategorized} sales without a clear category will be filed under Misc.${
     !isCsv && $('import-description').checked && longDescriptions ? ` ${longDescriptions} overlength descriptions will stay in the original workbook only.` : ''}` : '');
   $('save-import').disabled = !rows.length;
   return rows;

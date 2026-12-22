@@ -7,7 +7,9 @@ const platformAliases = { 'marketplace-local': 'Facebook Marketplace - local', '
 export const normalizePlatform = (platform) => platformAliases[platform.trim().toLowerCase()] ?? platform.trim();
 // Unknown quantities default to one item; this note keeps that assumption visible.
 export const quantityAssumed = 'Quantity assumed 1 (not recorded)';
-export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc', 'Uncategorized'];
+export const categories = ['Clothing', 'Accessories & beauty', 'Home', 'Plants & garden', 'Electronics', 'Books, toys & hobbies', 'Sports & outdoors', 'Art', 'Misc'];
+// Used when no category is given or suggested.
+export const fallbackCategory = 'Misc';
 export const costs = ['fees', 'shipping', 'item_cost', 'other'];
 
 const categoryWords = {
@@ -83,6 +85,19 @@ export function reuseByYear(sales) {
     years.set(key, row);
   }
   return [...years.values()].sort((a, b) => b.sort - a.sort || b.year.localeCompare(a.year));
+}
+
+// Purchases grouped by purchase year, newest first; unknown costs are counted but not added.
+export function purchasesByYear(rows) {
+  const years = new Map();
+  for (const row of rows) {
+    const entry = years.get(row.purchase_year) ?? { year: row.purchase_year, rows: [], totals: new Map(), unknown: 0 };
+    entry.rows.push(row);
+    if (row.cost == null) entry.unknown++;
+    else entry.totals.set(row.currency, (entry.totals.get(row.currency) ?? 0) + row.cost);
+    years.set(row.purchase_year, entry);
+  }
+  return [...years.values()].sort((a, b) => b.year - a.year);
 }
 
 export function platformStats(sales) {

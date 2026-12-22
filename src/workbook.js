@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
-import { normalizePlatform, quantityAssumed } from './sales.js';
+import { fallbackCategory, normalizePlatform, quantityAssumed } from './sales.js';
 
 const supported = new Set(['2025', '2026']);
 const headers = ['place', 'price', 'number of items', 'mine', 'clothing?'];
@@ -32,7 +32,7 @@ export function mapWorkbookRows(rows, sheet) {
     }
     records.push({
       name: `Imported sale · ${sheet} row ${row.rowNumber}`, platform,
-      category: clothing ? 'Clothing' : 'Uncategorized',
+      category: clothing ? 'Clothing' : fallbackCategory,
       sourceDescription: row.F?.trim() || null,
       sold_on: null, sale_year: Number(sheet), quantity, mine, ...(assumed ? { notes: quantityAssumed } : {}), gross: Math.round(gross),
       fees: 0, shipping: 0, item_cost: 0, other: 0, import_key: `${sheet}:${row.rowNumber}`

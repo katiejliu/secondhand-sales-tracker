@@ -35,6 +35,15 @@ test('mapping skips totals, negatives and zeros, flags rows for review and is st
   assert.throws(() => mapSheet(workbook, { ...mapping, year: null }), /year/);
 });
 
+test('a blank quantity cell becomes one item with a visible note, and no category means Misc', () => {
+  const sheet = { name: 'Qty', rawRows: [
+    { rowNumber: '1', cells: [cell('A', 'Lamp'), cell('B', '12'), cell('C', '2')] },
+    { rowNumber: '2', cells: [cell('A', 'Mug'), cell('B', '5')] }
+  ] };
+  const rows = mapSheet({ sheets: [sheet] }, { sheet: 'Qty', type: 'sale', amount: 'B', desc: 'A', year: 2024, quantityCol: 'C', amountKind: 'payout' }).records;
+  assert.deepEqual(rows.map((r) => [r.quantity, r.notes, r.category]), [[2, undefined, 'Misc'], [1, 'Quantity assumed 1 (not recorded)', 'Misc']]);
+});
+
 test('year headings and Excel date serials set the year per row', () => {
   const dated = { name: 'Art', rawRows: [
     { rowNumber: '1', cells: [cell('A', '2022')] },

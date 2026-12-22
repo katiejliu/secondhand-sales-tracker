@@ -1,6 +1,7 @@
 // Generic, user-controlled mapping of any worksheet into sales or purchases.
 // Nothing here knows about a particular workbook: suggestions come only from the sheet's
 // own SUM formulas and year-like cells, and every mapped row is flagged for review.
+import { fallbackCategory, quantityAssumed } from './sales.js';
 const summaryLabel = /^\s*(grand\s+)?(totals?|revenue|profits?|costs?|sum|subtotal)\b/i;
 const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const columnName = /^[A-Z]{1,3}$/;
@@ -134,7 +135,7 @@ export function mapSheet(workbook, mapping) {
     const quantity = knownQuantity ? Number(quantityText) : 1;
     const platform = (mapping.platformCol ? cells[mapping.platformCol]?.value?.trim() : '') || mapping.platform || 'Unspecified';
     records.push({
-      name, description, platform: platform.slice(0, 40), category: mapping.category || 'Uncategorized',
+      name, description, platform: platform.slice(0, 40), category: mapping.category || fallbackCategory,
       sold_on: date, sale_year: year, quantity, mine: null, ...(mapping.quantityCol && !knownQuantity ? { notes: quantityAssumed } : {}),
       gross: mapping.amountKind === 'gross' ? cents : 0, payout: mapping.amountKind === 'gross' ? null : cents,
       fees: 0, shipping: 0, item_cost: 0, other: 0, needs_review: true, import_key: importKey

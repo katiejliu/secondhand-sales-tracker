@@ -1,4 +1,4 @@
-import { cents, costs, currencies, listingLink, localDate, suggestCategory } from './sales.js';
+import { cents, costs, fallbackCategory, currencies, listingLink, localDate, suggestCategory } from './sales.js';
 import { fingerprint } from './workbook.js';
 
 const required = ['name', 'platform', 'sold_on', 'currency', 'gross'];
@@ -72,7 +72,7 @@ export async function inspectCsv(file) {
       records.push({
         name: fields.name, platform: fields.platform, sold_on: fields.sold_on, sale_year: Number(fields.sold_on.slice(0, 4)),
         description: fields.description || null,
-        category: fields.category || suggestCategory(`${fields.name} ${fields.description ?? ''}`) || 'Uncategorized',
+        category: fields.category || suggestCategory(`${fields.name} ${fields.description ?? ''}`) || fallbackCategory,
         currency, quantity, mine: null, gross: cents(fields.gross),
         listing_url: listingLink(fields.listing_url), import_key: `csv:${hash}:${rowNumber}`,
         ...Object.fromEntries(costs.map((key) => [key, cents(fields[key] ?? '', true)]))

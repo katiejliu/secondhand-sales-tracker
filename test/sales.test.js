@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { amountKnown, cents, normalizePlatform, platformLabel, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { purchasesByYear, amountKnown, cents, normalizePlatform, platformLabel, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -56,7 +56,7 @@ test('workbook rows retain year, quantity and ownership but do not infer a date 
   assert.equal(records.length, 2);
   assert.deepEqual(records.map(({ sold_on, sale_year, quantity, mine, category, gross, item_cost, import_key }) =>
     [sold_on, sale_year, quantity, mine, category, gross, item_cost, import_key]), [
-    [null, 2025, 3, true, 'Uncategorized', 2550, 0, '2025:2'],
+    [null, 2025, 3, true, 'Misc', 2550, 0, '2025:2'],
     [null, 2025, 1, false, 'Clothing', 2550, 0, '2025:3']
   ]);
   assert.deepEqual(records.map((row) => row.notes), [undefined, 'Quantity assumed 1 (not recorded)']);
@@ -127,4 +127,15 @@ test('trend by year merges dated months and undated rows into one row per year',
     { sold_on: '2026-01-05', sale_year: 2026, payout: 200, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 },
     { sold_on: null, sale_year: 2014, sale_year_end: 2015, payout: 300, gross: 0, fees: 0, shipping: 0, item_cost: 0, other: 0 }
   ], undefined, undefined, true), [['2026-year', 200], ['2025-year', 1500], ['2014–2015-year', 300]]);
+});
+
+test('purchasesByYear totals known costs per year, newest first, and counts unknown costs', () => {
+  const result = purchasesByYear([
+    { purchase_year: 2025, currency: 'USD', cost: 500 },
+    { purchase_year: 2026, currency: 'USD', cost: 1200 },
+    { purchase_year: 2025, currency: 'USD', cost: null },
+    { purchase_year: 2025, currency: 'USD', cost: 300 }
+  ]);
+  assert.deepEqual(result.map((y) => [y.year, y.rows.length, Object.fromEntries(y.totals), y.unknown]),
+    [[2026, 1, { USD: 1200 }, 0], [2025, 3, { USD: 800 }, 1]]);
 });
