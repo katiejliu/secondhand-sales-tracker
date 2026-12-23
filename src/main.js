@@ -228,7 +228,7 @@ function showPage(target, rows, page, setPage, render, empty, buildRow) {
 function describeFilters(filters) {
   const period = $('period').selectedOptions[0].textContent;
   const displayPlatform = platformLabelsFor(allSales.map((sale) => sale.platform));
-  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}${filters.search?.trim() ? `, search: ${filters.search.trim()}` : ''}`;
+  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}${filters.ncOnly ? ', sold from NC only' : ''}${filters.search?.trim() ? `, search: ${filters.search.trim()}` : ''}`;
 }
 
 async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, scope, only }, filename) {
@@ -248,7 +248,7 @@ async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, sc
 
 function currentFilters() {
   const [start, end] = dateRange($('period').value, $('from').value, $('through').value);
-  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView] };
+  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView], ncOnly: $('nc-filter').value === 'nc' };
 }
 
 function renderSales() {
@@ -260,9 +260,8 @@ function renderSales() {
   announce('filter-note', invalid ? 'The start date must be on or before the end date.'
     : period === 'custom' ? 'Dates are inclusive. Year-only rows count only when the full year is included.'
       : 'Amounts are shown in one currency at a time. Year-only imports appear in full-year or all-time reports.', invalid);
-  const matching = invalid ? [] : filterSales(sales, {
-    start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency, search: searches[ledgerView]
-  }).map((sale) => ({ ...sale, linked_cost: purchaseFor(sale.purchase_id)?.cost }))
+  const matching = invalid ? [] : filterSales(sales, currentFilters())
+    .map((sale) => ({ ...sale, linked_cost: purchaseFor(sale.purchase_id)?.cost }))
     .sort((a, b) => newestFirst(a, b));
   const review = matching.filter((sale) => sale.needs_review);
   const reports = $('include-unreviewed').checked ? matching : matching.filter((sale) => !sale.needs_review);
@@ -278,6 +277,16 @@ function renderSales() {
   $('count').nextElementSibling.textContent = unknown ? `${unknown} sale${unknown === 1 ? '' : 's'} without a quantity` : 'Matching your filters';
   $('cost-summary').textContent = [invalid || !result.costs ? 'From the sale amounts you entered' : `After ${money(result.costs, currency)} in older recorded costs`,
     excluded ? `${excluded} unreviewed excluded` : ''].filter(Boolean).join('; ');
+  const ncSales = reports.filter((sale) => sale.sold_in_nc === true);
+  const ncTotal = totals(ncSales);
+  const ncUnknownQuantities = ncSales.filter((sale) => sale.quantity == null).length;
+  const ncUnknownAmounts = ncSales.filter((sale) => !amountKnown(sale)).length;
+  $('nc-amount').textContent = invalid ? '—' : money(ncTotal.net, currency);
+  $('nc-amount').classList.toggle('negative', ncTotal.net < 0);
+  $('nc-items').textContent = invalid ? '—' : String(ncSales.reduce((sum, sale) => sum + (sale.quantity ?? 0), 0));
+  $('nc-summary-scope').textContent = `${ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales'} · ${describeFilters(currentFilters())}`;
+  $('nc-summary-note').textContent = `Only entries explicitly marked NC. Amount made uses entered amounts less recorded costs; unreviewed entries ${$('include-unreviewed').checked ? 'are included' : 'are excluded'}.${ncUnknownQuantities ? ` ${ncUnknownQuantities} sale${ncUnknownQuantities === 1 ? '' : 's'} with unknown quantity not counted as items.` : ''}${ncUnknownAmounts ? ` ${ncUnknownAmounts} sale${ncUnknownAmounts === 1 ? '' : 's'} with unknown amount; recorded costs still count.` : ''}`;
+  $('show-nc').textContent = $('nc-filter').value === 'nc' ? 'Show all locations' : 'Show only NC sales';
   $('sale-count').textContent = `${visible.length} sale${visible.length === 1 ? '' : 's'}${review.length ? ` · ${review.length} to review` : ''}`;
   $('sales-review-controls').hidden = !review.length && !$('review-only').checked && !$('include-unreviewed').checked;
   $('clothing-reused').textContent = invalid ? '—' : String(reports.reduce((sum, sale) =>
@@ -1042,7 +1051,7 @@ function wire() {
   for (const id of ['currency-filter', 'sale-currency', 'purchase-currency', 'import-currency']) {
     selectOptions($(id), id === 'import-currency' ? [['', 'Choose currency'], ...textOptions(currencies)] : textOptions(currencies));
   }
-  for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
+  for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'nc-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
   $('sale-search').addEventListener('input', (event) => {
@@ -1069,6 +1078,7 @@ function wire() {
     $('period').value = 'year';
     $('platform-filter').value = '';
     $('category-filter').value = '';
+    $('nc-filter').value = 'all';
     $('currency-filter').value = $('currency-filter').options[0]?.value ?? 'USD';
     $('from').value = '';
     $('through').value = '';
@@ -1077,6 +1087,12 @@ function wire() {
     salePage = 0;
     renderSales();
     announce('status', 'Filters reset.');
+  };
+  $('show-nc').onclick = () => {
+    $('nc-filter').value = $('nc-filter').value === 'nc' ? 'all' : 'nc';
+    salePage = 0;
+    announce('export-ledger-status');
+    renderSales();
   };
   $('sales-tab').onclick = () => { showTab('sales'); render(); };
   $('purchases-tab').onclick = () => showTab('purchases');

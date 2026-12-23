@@ -77,6 +77,7 @@
           <label>Platform<select id="platform-filter"></select></label>
           <label>Category<select id="category-filter"></select></label>
           <label>Currency<select id="currency-filter"></select></label>
+          <label>Sale location<select id="nc-filter"><option value="all">All locations</option><option value="nc">Sold from NC only</option></select></label>
           <button type="button" class="button subtle" id="reset-filters">Reset filters</button>
           <div id="date-filters" class="date-filters" hidden>
             <label>From<input type="date" id="from"></label>
@@ -88,6 +89,18 @@
           <article class="metric featured"><p>Amount made</p><strong id="net">—</strong><small id="cost-summary">From the sale amounts you entered</small></article>
           <article class="metric"><p>Average per sale</p><strong id="average">—</strong><small>Matching your filters</small></article>
           <article class="metric"><p>Items sold</p><strong id="count">—</strong><small>Matching your filters</small></article>
+        </section>
+        <section class="panel nc-summary" aria-labelledby="nc-summary-title">
+          <div>
+            <h2 id="nc-summary-title">Sold from NC</h2>
+            <p class="fineprint" id="nc-summary-scope"></p>
+            <p class="fineprint" id="nc-summary-note"></p>
+            <button type="button" class="button subtle" id="show-nc">Show only NC sales</button>
+          </div>
+          <div class="nc-summary-values">
+            <div><strong id="nc-amount">—</strong><span>Amount made</span></div>
+            <div><strong id="nc-items">—</strong><span>Items sold</span></div>
+          </div>
         </section>
         <div class="reports">
           <section class="panel report" aria-labelledby="trend-title">
@@ -176,7 +189,7 @@
             </select></label>
             <button type="button" class="button primary" id="export-excel">Export to Excel</button>
           </div>
-          <p class="fineprint">Creates an .xlsx file in your browser with Sales, Paintings &amp; ornaments, Clothing purchases and an About sheet. The filtered option uses the period, platform, category and currency above, plus each sales tab's own search. Purchases are always all included. Photos are not included.</p>
+          <p class="fineprint">Creates an .xlsx file in your browser with Sales, Paintings &amp; ornaments, Clothing purchases and an About sheet. The filtered option uses the period, platform, category, currency and sale location above, plus each sales tab's own search. Purchases are always all included. Photos are not included.</p>
           <div class="row-actions">
             <button type="button" class="button subtle" id="download-backup" hidden>Download a backup file</button>
             <button type="button" class="button subtle" id="move-browser" hidden>Move this browser’s records into my account</button>

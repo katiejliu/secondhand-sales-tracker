@@ -38,6 +38,19 @@ test('whole-year filters include year-only records without assigning a false mon
   assert.deepEqual(dateRange('six', '', '', new Date(2026, 0, 3)), ['2025-08-01', '2026-01-31']);
 });
 
+test('NC filter includes only explicitly tagged sales and composes with searches and exports', () => {
+  const marked = { ...row, name: 'Jacket', sold_in_nc: true, quantity: 2, ledger: 'resale' };
+  const art = { ...row, name: 'Painting', sold_in_nc: true, quantity: null, ledger: 'art', gross: 0, payout: 100, item_cost: 1000 };
+  const other = [{ ...marked, sold_in_nc: false }, { ...marked, sold_in_nc: null }, { ...marked, sold_in_nc: undefined }];
+  const filters = { currency: 'USD', ncOnly: true, start: '2026-01-01', end: '2026-12-31' };
+  assert.deepEqual(filterSales([marked, art, ...other], filters), [marked, art]);
+  assert.deepEqual(filterSales([marked, art, ...other], { ...filters, search: 'jacket' }), [marked]);
+  assert.deepEqual(filterSales([marked, art], { ...filters, end: '2025-12-31' }), []);
+  const exported = filterSalesByLedgerSearch([marked, art, ...other], filters, { resale: 'jacket', art: 'painting' });
+  assert.deepEqual(exported, [marked, art]);
+  assert.equal(totals(exported).net, -280);
+});
+
 test('category suggestions apply clear item keywords without guessing ambiguous listings', () => {
   assert.equal(suggestCategory('Vintage brown leather loafers'), 'Shoes');
   assert.equal(suggestCategory('Estée Lauder mascara'), 'Makeup');

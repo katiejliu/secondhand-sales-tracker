@@ -199,14 +199,14 @@ function matchesSaleSearch(sale, search) {
     ['name', 'description', 'customer', 'platform', 'category', 'notes']);
 }
 
-export function filterSales(sales, { start, end, platform, category, currency, search = '' }) {
+export function filterSales(sales, { start, end, platform, category, currency, search = '', ncOnly = false }) {
   return sales.filter((sale) =>
     ((!start && !end) || (sale.sold_on
       ? (!start || sale.sold_on >= start) && (!end || sale.sold_on <= end)
       : (!start || `${sale.sale_year}-01-01` >= start) && (!end || `${sale.sale_year_end ?? sale.sale_year}-12-31` <= end))) &&
     (!platform || sale.platform === platform) &&
     (!category || sale.category === category) &&
-    sale.currency === currency && matchesSaleSearch(sale, search));
+    sale.currency === currency && (!ncOnly || sale.sold_in_nc === true) && matchesSaleSearch(sale, search));
 }
 
 export function filterSalesByLedgerSearch(sales, filters, searches) {
