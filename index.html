@@ -90,16 +90,18 @@
           <article class="metric"><p>Average per sale</p><strong id="average">—</strong><small>Matching your filters</small></article>
           <article class="metric"><p>Items sold</p><strong id="count">—</strong><small>Matching your filters</small></article>
         </section>
-        <section class="panel nc-summary" aria-labelledby="nc-summary-title">
-          <div>
+        <section class="nc-summary" aria-labelledby="nc-summary-title">
+          <div class="nc-summary-row">
             <h2 id="nc-summary-title">Sold from NC</h2>
-            <p class="fineprint" id="nc-summary-scope"></p>
-            <p class="fineprint" id="nc-summary-note"></p>
+            <div class="nc-summary-values">
+              <span><strong id="nc-amount">—</strong> made</span>
+              <span><strong id="nc-items">—</strong> items sold</span>
+            </div>
             <button type="button" class="button subtle" id="show-nc">Show only NC sales</button>
           </div>
-          <div class="nc-summary-values">
-            <div><strong id="nc-amount">—</strong><span>Amount made</span></div>
-            <div><strong id="nc-items">—</strong><span>Items sold</span></div>
+          <div class="nc-summary-details">
+            <p class="fineprint" id="nc-summary-scope"></p>
+            <p class="fineprint" id="nc-summary-note"></p>
           </div>
         </section>
         <div class="reports">
