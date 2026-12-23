@@ -55,7 +55,7 @@ main { margin: 0 auto; max-width: 1160px; padding: 1.75rem 1.25rem 0; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem .75rem; margin-bottom: 1rem; }
 label { display: grid; align-content: start; gap: .32rem; min-width: 0; font-size: .83rem; font-weight: 650; }
 .filters label { flex: 1 1 150px; color: var(--muted); font-size: .78rem; }
-.filters label:nth-child(4) { flex: .45 1 85px; }
+.filters label:nth-child(5) { flex: .45 1 85px; }
 .filters .fineprint { flex: 0 0 100%; }
 .date-filters { display: flex; flex-wrap: wrap; gap: .75rem; width: 100%; }
 input, select, textarea { width: 100%; min-width: 0; min-height: 43px; border: 1px solid #cbd4c3; border-radius: 8px; padding: .47rem .6rem; color: #273725; background: var(--paper); font-size: 1rem; }
@@ -141,7 +141,7 @@ fieldset .fineprint { margin-top: .45rem; }
   main { padding: .85rem .85rem 0; }
   .intro { padding: 1rem 0; gap: .9rem; }
   .filters label { flex: 1 1 43%; }
-  .filters label:nth-child(4) { flex: 1 1 43%; }
+  .filters label:nth-child(5) { flex: 1 1 43%; }
   .metric, .panel { padding: .85rem; }
   .metrics { gap: .42rem; }
   .metric { padding: .65rem .5rem; }
@@ -188,6 +188,8 @@ fieldset .fineprint { margin-top: .45rem; }
 
 .purchase-years-title { font-size: .95rem; margin: 1rem 0 .3rem; }
 .year-pick { max-width: 10rem; margin: .4rem 0 .6rem; }
+.purchase-search { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; margin: .6rem 0; }
+.purchase-search label { flex: 1 1 14rem; }
 .year-list { margin-bottom: .6rem; }
 .resold-badge { color: #fff; background: var(--green); border-color: var(--green); margin-left: .2rem; }
 .ledger-row.resold, .drill-list li.resold { background: #eaf3e6; box-shadow: inset 4px 0 0 var(--green); padding-left: .5rem; border-radius: 6px; }

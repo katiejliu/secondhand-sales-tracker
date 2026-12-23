@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { purchasesByYear, amountKnown, cents, normalizePlatform, platformLabel, platformEntryLabel, platformForEntry, platformLabelsFor, platformStats, reuseByYear, dateRange, filterSales, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
+import { purchasesByYear, amountKnown, cents, normalizePlatform, platformLabel, platformEntryLabel, platformForEntry, platformLabelsFor, platformStats, reuseByYear, dateRange, filterPurchases, filterSales, filterSalesByLedgerSearch, listingLink, newestFirst, suggestCategory, totals, trend } from '../src/sales.js';
 import { mapWorkbookRows } from '../src/workbook.js';
 
 const row = { gross: 3500, fees: 240, shipping: 600, item_cost: 900, other: 150, currency: 'USD',
@@ -138,6 +138,29 @@ test('Platform labels capitalize known brands while retaining recorded grouping 
   assert.equal(platformForEntry('Depop', 'depop', ['depop', 'Depop']), 'depop');
   assert.equal(platformForEntry('Depop', null, ['depop', 'Depop']), 'Depop');
   assert.throws(() => platformForEntry('Depop', null, ['depop', 'DEPOP']), /Multiple recorded platform names/);
+});
+
+test('Search matches item details and art customers case-insensitively alongside existing filters', () => {
+  const filters = { start: '', end: '', platform: '', category: '', currency: 'USD' };
+  const sale = { ...row, name: 'Linen jacket', description: 'Blue velvet lining', customer: null, notes: null };
+  const art = { ...row, name: 'Pet portrait', ledger: 'art', sold_on: null, description: null, customer: 'Morgan Smith', notes: '' };
+  assert.deepEqual(filterSales([sale, art], { ...filters, search: '  VELVET  ' }), [sale]);
+  assert.deepEqual(filterSales([sale, art], { ...filters, search: 'morgan' }), [art]);
+  const [start, end] = dateRange('year', '', '', new Date(2026, 2, 10));
+  assert.deepEqual(filterSales([sale, art], { ...filters, start, end, search: 'morgan' }), [art]);
+  assert.deepEqual(filterSales([sale, art], { ...filters, search: 'morgan', category: 'Home' }), []);
+  assert.deepEqual(filterSales([sale, art], { ...filters, search: '  ' }), [sale, art]);
+  assert.deepEqual(filterSalesByLedgerSearch([sale, art], filters, { resale: 'jacket', art: 'smith' }), [sale, art]);
+  assert.deepEqual(filterSalesByLedgerSearch([sale, art], filters, { resale: 'smith', art: 'jacket' }), []);
+});
+
+test('Purchase search handles name, description, source and blank fields', () => {
+  const purchase = { name: 'Coat', description: null, source: 'Little Shop', category: 'Clothing' };
+  const second = { name: 'Shoes', description: 'Blue leather', source: null, category: 'Shoes' };
+  assert.deepEqual(filterPurchases([purchase, second], 'SHOP'), [purchase]);
+  assert.deepEqual(filterPurchases([purchase, second], ' leather '), [second]);
+  assert.deepEqual(filterPurchases([purchase, second], 'unknown'), []);
+  assert.deepEqual(filterPurchases([purchase, second], ''), [purchase, second]);
 });
 
 test('trend by year merges dated months and undated rows into one row per year', () => {

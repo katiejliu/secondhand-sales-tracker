@@ -62,13 +62,14 @@
         <div id="sales-view">
         <div class="tab-export">
           <button type="button" class="button primary" id="export-ledger">Export Sales to Excel</button>
-          <small>Exports what matches the filters below.</small>
+          <small>Exports what matches the filters and search below.</small>
           <p id="export-ledger-status" class="fineprint" role="status" hidden></p>
         </div>
         <section class="filters" aria-label="Dashboard filters">
+          <label><span id="sale-search-label">Search sales</span><input type="search" id="sale-search" placeholder="Item, description, platform or notes" autocomplete="off"></label>
           <label>Period<select id="period">
-            <option value="all" selected>All time</option>
-            <option value="year">This year</option>
+            <option value="all">All time</option>
+            <option value="year" selected>This year</option>
             <option value="six">Last 6 months</option>
             <option value="month">This month</option>
             <option value="custom">Custom dates</option>
@@ -134,12 +135,17 @@
               <button type="button" class="button subtle" id="add-purchase">Add purchase</button>
             </div>
             <p class="fineprint">Track what you bought separately. Use <strong>Resell</strong> on a purchase to start a sale with its original cost already linked.</p>
+            <div class="purchase-search">
+              <label>Search purchases<input type="search" id="purchase-search" placeholder="Item, description, store or category" autocomplete="off"></label>
+              <button type="button" class="button subtle" id="clear-purchase-search">Clear search</button>
+            </div>
             <div class="tab-export">
               <div class="year-pick"><label>Year<select id="purchase-year"></select></label></div>
               <button type="button" class="button primary" id="export-purchases">Export this year to Excel</button>
               <button type="button" class="button subtle" id="export-purchases-all">Export all years</button>
               <p id="export-purchases-status" class="fineprint" role="status" hidden></p>
             </div>
+            <p class="fineprint">Both purchase exports respect the search above.</p>
             <section class="metrics" aria-label="Clothing purchases for the selected year" aria-live="polite">
               <article class="metric featured"><p>Money spent</p><strong id="year-spent">—</strong><small id="year-spent-note">Known costs</small></article>
               <article class="metric"><p>Items bought</p><strong id="year-items">—</strong><small>Each entry counts as 1</small></article>
@@ -170,7 +176,7 @@
             </select></label>
             <button type="button" class="button primary" id="export-excel">Export to Excel</button>
           </div>
-          <p class="fineprint">Creates an .xlsx file in your browser with Sales, Paintings &amp; ornaments, Clothing purchases and an About sheet. Current filters use the period, platform, category and currency chosen above; purchases are always all included. Photos are not included.</p>
+          <p class="fineprint">Creates an .xlsx file in your browser with Sales, Paintings &amp; ornaments, Clothing purchases and an About sheet. The filtered option uses the period, platform, category and currency above, plus each sales tab's own search. Purchases are always all included. Photos are not included.</p>
           <div class="row-actions">
             <button type="button" class="button subtle" id="download-backup" hidden>Download a backup file</button>
             <button type="button" class="button subtle" id="move-browser" hidden>Move this browser’s records into my account</button>

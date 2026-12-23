@@ -185,14 +185,33 @@ export function dateRange(period, start, end, today = new Date()) {
   ];
 }
 
-export function filterSales(sales, { start, end, platform, category, currency }) {
+function matchesSearch(row, search, fields) {
+  const query = search.trim().toLowerCase();
+  return !query || fields.some((field) => typeof row[field] === 'string' && row[field].toLowerCase().includes(query));
+}
+
+export function filterPurchases(purchases, search = '') {
+  return purchases.filter((purchase) => matchesSearch(purchase, search, ['name', 'description', 'source', 'category']));
+}
+
+function matchesSaleSearch(sale, search) {
+  return matchesSearch({ ...sale, platform: platformLabel(sale.platform) }, search,
+    ['name', 'description', 'customer', 'platform', 'category', 'notes']);
+}
+
+export function filterSales(sales, { start, end, platform, category, currency, search = '' }) {
   return sales.filter((sale) =>
     ((!start && !end) || (sale.sold_on
       ? (!start || sale.sold_on >= start) && (!end || sale.sold_on <= end)
       : (!start || `${sale.sale_year}-01-01` >= start) && (!end || `${sale.sale_year_end ?? sale.sale_year}-12-31` <= end))) &&
     (!platform || sale.platform === platform) &&
     (!category || sale.category === category) &&
-    sale.currency === currency);
+    sale.currency === currency && matchesSaleSearch(sale, search));
+}
+
+export function filterSalesByLedgerSearch(sales, filters, searches) {
+  return filterSales(sales, { ...filters, search: '' })
+    .filter((sale) => matchesSaleSearch(sale, searches[sale.ledger ?? 'resale'] ?? ''));
 }
 
 export const trendKey = (sale, byYear = false) => byYear ? `${yearSpan(sale)}-year` : sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;

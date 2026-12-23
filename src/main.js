@@ -1,5 +1,5 @@
 import './style.css';
-import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterSales, listingLink, localDate, money, newestFirst, platformEntryLabel, platformForEntry, platformLabelsFor, platformStats, platforms, reuseByYear, suggestCategory, fallbackCategory, isClothing, purchasesByYear, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
+import { amountKnown, categories, cents, costs, currencies, dateRange, earnings, filterPurchases, filterSales, filterSalesByLedgerSearch, listingLink, localDate, money, newestFirst, platformEntryLabel, platformForEntry, platformLabelsFor, platformStats, platforms, reuseByYear, suggestCategory, fallbackCategory, isClothing, purchasesByYear, totalCost, totals, trend, trendKey, yearSpan } from './sales.js';
 import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
@@ -39,6 +39,7 @@ let workbookFile;
 let archiveItems = [];
 let reviewPage = 0;
 let currentTab = 'sales';
+const searches = { resale: '', art: '', purchases: '' };
 const pageLength = 30;
 let salePage = 0;
 let purchasePage = 0;
@@ -176,6 +177,9 @@ function showTab(tab) {
   currentTab = tab;
   if (tab !== 'purchases') ledgerView = tab === 'art' ? 'art' : 'resale';
   sales = allSales.filter(inView);
+  $('sale-search').value = searches[ledgerView];
+  $('sale-search-label').textContent = ledgerView === 'art' ? 'Search paintings & ornaments' : 'Search sales';
+  $('sale-search').placeholder = ledgerView === 'art' ? 'Item, customer, description or notes' : 'Item, description, platform or notes';
   $('sales-view').hidden = tab === 'purchases';
   $('purchases-view').hidden = tab !== 'purchases';
   for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
@@ -224,7 +228,7 @@ function showPage(target, rows, page, setPage, render, empty, buildRow) {
 function describeFilters(filters) {
   const period = $('period').selectedOptions[0].textContent;
   const displayPlatform = platformLabelsFor(allSales.map((sale) => sale.platform));
-  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}`;
+  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}${filters.search?.trim() ? `, search: ${filters.search.trim()}` : ''}`;
 }
 
 async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, scope, only }, filename) {
@@ -244,7 +248,7 @@ async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, sc
 
 function currentFilters() {
   const [start, end] = dateRange($('period').value, $('from').value, $('through').value);
-  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value };
+  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView] };
 }
 
 function renderSales() {
@@ -257,7 +261,7 @@ function renderSales() {
     : period === 'custom' ? 'Dates are inclusive. Year-only rows count only when the full year is included.'
       : 'Amounts are shown in one currency at a time. Year-only imports appear in full-year or all-time reports.', invalid);
   const matching = invalid ? [] : filterSales(sales, {
-    start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency
+    start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency, search: searches[ledgerView]
   }).map((sale) => ({ ...sale, linked_cost: purchaseFor(sale.purchase_id)?.cost }))
     .sort((a, b) => newestFirst(a, b));
   const review = matching.filter((sale) => sale.needs_review);
@@ -349,14 +353,15 @@ function renderPurchaseYear() {
   if (!years.some((entry) => entry.year === thisYear)) years.unshift({ year: thisYear, rows: [], totals: new Map(), unknown: 0 });
   years.sort((a, b) => b.year - a.year);
   selectOptions(pick, years.map((entry) => [String(entry.year), String(entry.year)]), pick.value || String(thisYear));
-  const entry = years.find((item) => String(item.year) === pick.value);
+  const entry = purchasesByYear(filterPurchases(purchases, searches.purchases))
+    .find((item) => String(item.year) === pick.value) ?? { year: Number(pick.value), rows: [], totals: new Map(), unknown: 0 };
   const spent = [...entry.totals].map(([currency, value]) => money(value, currency)).join(' + ') || money(0, 'USD');
   $('year-spent').textContent = spent;
   $('year-spent-note').textContent = entry.unknown ? `Plus ${entry.unknown} with unknown cost` : `In ${entry.year}`;
   $('year-items').textContent = String(entry.rows.length);
   $('year-note').textContent = entry.rows.length
     ? 'Purchases don\'t record a quantity, so each entry counts as one item. A haul entered as one line counts once, so the true number of items may be higher.'
-    : `No clothing purchases recorded for ${entry.year} yet.`;
+    : searches.purchases.trim() ? `No purchases match this search in ${entry.year}.` : `No clothing purchases recorded for ${entry.year} yet.`;
   $('year-purchases').replaceChildren(...[...entry.rows].sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on')).map((row) => {
     const item = node('li');
     const sold = saleFor(row.id);
@@ -375,11 +380,12 @@ function renderPurchaseYear() {
 
 function renderPurchases() {
   renderPurchaseYear();
+  const matching = filterPurchases(purchases, searches.purchases);
   const spending = new Map();
-  for (const row of purchases) spending.set(row.currency, (spending.get(row.currency) ?? 0) + (row.cost ?? 0));
+  for (const row of matching) spending.set(row.currency, (spending.get(row.currency) ?? 0) + (row.cost ?? 0));
   $('purchase-totals').replaceChildren(...[...spending].map(([currency, value]) =>
     node('span', `${currency} spent: ${money(value, currency)}`, 'badge')));
-  $('purchase-years').replaceChildren(...(purchases.length ? purchasesByYear(purchases).map((entry) => {
+  $('purchase-years').replaceChildren(...(matching.length ? purchasesByYear(matching).map((entry) => {
     const totals = [...entry.totals].map(([currency, value]) => money(value, currency)).join(' + ') || money(0, 'USD');
     const counts = `${entry.rows.length} item${entry.rows.length === 1 ? '' : 's'} bought${entry.unknown ? ` · ${entry.unknown} with unknown cost` : ''}`;
     const summary = node('div', undefined, 'platform-row');
@@ -408,14 +414,14 @@ function renderPurchases() {
       details.append(list);
     });
     return details;
-  }) : []));
-  const purchaseReview = purchases.filter((row) => row.needs_review);
+  }) : searches.purchases.trim() ? [node('p', 'No purchases match this search.', 'empty')] : []));
+  const purchaseReview = matching.filter((row) => row.needs_review);
   $('purchase-review-controls').hidden = !purchaseReview.length && !$('purchase-review-only').checked;
-  const ordered = ($('purchase-review-only').checked ? purchaseReview : [...purchases])
+  const ordered = ($('purchase-review-only').checked ? purchaseReview : [...matching])
     .sort((a, b) => newestFirst(a, b, 'purchase_year', 'bought_on'));
   shownPurchases = ordered;
   showPage($('purchases'), ordered, purchasePage, (index) => { purchasePage = index; }, renderPurchases,
-    'No clothing purchases yet. Add one to start tracking your spending.', (purchase) => {
+    searches.purchases.trim() ? 'No purchases match this search.' : 'No clothing purchases yet. Add one to start tracking your spending.', (purchase) => {
       const linked = saleFor(purchase.id);
       const actions = [button('Edit', () => openPurchase(purchase)),
         linked ? button('View sale', () => openSale(linked)) : button('Resell', () => openSale(null, purchase))];
@@ -461,6 +467,8 @@ async function reload(message = '') {
 function updateMode(next) {
   if (next === user) return;
   user = next;
+  searches.resale = searches.art = searches.purchases = '';
+  $('purchase-search').value = '';
   snapshot++;
   loading = false;
   working = false;
@@ -1037,8 +1045,28 @@ function wire() {
   for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
+  $('sale-search').addEventListener('input', (event) => {
+    searches[ledgerView] = event.currentTarget.value;
+    announce('export-ledger-status');
+    salePage = 0;
+    renderSales();
+  });
+  $('purchase-search').addEventListener('input', (event) => {
+    searches.purchases = event.currentTarget.value;
+    announce('export-purchases-status');
+    purchasePage = 0;
+    renderPurchases();
+  });
+  $('clear-purchase-search').onclick = () => {
+    $('purchase-search').value = searches.purchases = '';
+    announce('export-purchases-status');
+    purchasePage = 0;
+    renderPurchases();
+  };
   $('reset-filters').onclick = () => {
-    $('period').value = 'all';
+    $('sale-search').value = searches[ledgerView] = '';
+    announce('export-ledger-status');
+    $('period').value = 'year';
     $('platform-filter').value = '';
     $('category-filter').value = '';
     $('currency-filter').value = $('currency-filter').options[0]?.value ?? 'USD';
@@ -1328,8 +1356,10 @@ function wire() {
   });
   const exportPurchases = (all) => tabExport('export-purchases-status', async () => {
     const year = $('purchase-year').value;
-    const chosen = all ? purchases : purchases.filter((row) => String(row.purchase_year) === year);
-    await downloadXlsx({ sales: [], purchases: chosen, scope: all ? 'All clothing purchases, every year and currency.' : `Clothing purchases from ${year}.`, only: 'purchases' },
+    const matching = filterPurchases(purchases, searches.purchases);
+    const chosen = all ? matching : matching.filter((row) => String(row.purchase_year) === year);
+    const scope = `${all ? 'Clothing purchases from all years' : `Clothing purchases from ${year}`}${searches.purchases.trim() ? `, search: ${searches.purchases.trim()}` : ''}.`;
+    await downloadXlsx({ sales: [], purchases: chosen, scope, only: 'purchases' },
       `secondhand-purchases-${all ? 'all' : year}`);
     return `Downloaded ${chosen.length} purchase${chosen.length === 1 ? '' : 's'}${all ? '' : ` from ${year}`} as an Excel file. Keep it private.`;
   });
@@ -1339,9 +1369,9 @@ function wire() {
     const filters = currentFilters();
     const filtered = $('export-scope').value === 'filtered';
     if (filtered && filters.start && filters.end && filters.start > filters.end) throw new Error('The start date must be on or before the end date.');
-    const chosen = filtered ? filterSales(allSales, filters) : allSales;
+    const chosen = filtered ? filterSalesByLedgerSearch(allSales, filters, searches) : allSales;
     const scope = filtered
-      ? `Sales and paintings matching: ${describeFilters(filters)}. Entries needing review are included and marked. All clothing purchases.`
+      ? `Sales and paintings matching: ${describeFilters({ ...filters, search: '' })}. Sales search: ${searches.resale.trim() || '(none)'}; paintings search: ${searches.art.trim() || '(none)'}. Entries needing review are included and marked. All clothing purchases.`
       : 'All sales, paintings & ornaments and clothing purchases in your account, in every currency.';
     await downloadXlsx({ sales: chosen, purchases, scope }, `secondhand-${filtered ? 'filtered' : 'all'}`);
     announce('data-status', `Excel file downloaded with ${chosen.length} sale${chosen.length === 1 ? '' : 's'} and ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}. It contains your private records; keep it somewhere safe.`);
