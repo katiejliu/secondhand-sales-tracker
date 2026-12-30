@@ -57,11 +57,13 @@ test('art item filter includes legacy unknowns only when selected and does not f
   const painting = { ...row, ledger: 'art', art_item: 'Painting', name: 'Landscape' };
   const ornament = { ...row, ledger: 'art', art_item: 'Ornament', name: 'Dog' };
   const unknown = { ...row, ledger: 'art', art_item: null, name: 'Old order' };
+  const other = { ...row, ledger: 'art', art_item: 'Other', name: 'Cards' };
   const legacy = { ...row, ledger: 'art', art_item: null, name: 'Painting' };
   const sale = { ...row, ledger: 'resale', name: 'Jacket' };
   const filters = { currency: 'USD', artType: 'Painting' };
   assert.deepEqual(filterSales([painting, ornament, unknown, legacy], filters), [painting, legacy]);
   assert.deepEqual(filterSales([painting, ornament, unknown, legacy], { ...filters, artType: 'unknown' }), [unknown]);
+  assert.deepEqual(filterSales([other, unknown], { ...filters, artType: 'Other' }), [other]);
   assert.deepEqual(filterSales([painting, ornament, unknown, legacy], { ...filters, artType: '' }), [painting, ornament, unknown, legacy]);
   assert.deepEqual(filterSalesByLedgerSearch([painting, ornament, unknown, sale], filters, { resale: '', art: '' }), [painting, sale]);
   assert.deepEqual(filterSalesByLedgerSearch([painting, sale], { currency: 'USD', platform: 'Other' }, { resale: '', art: '' }), [painting]);

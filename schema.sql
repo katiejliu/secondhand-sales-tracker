@@ -38,7 +38,7 @@ create table if not exists public.sales (
   needs_review boolean not null default false,
   ledger text not null default 'resale' check (ledger in ('resale', 'art')),
   customer text check (char_length(customer) <= 120),
-  art_item text check (art_item in ('Painting', 'Ornament')),
+  art_item text check (art_item in ('Painting', 'Ornament', 'Other')),
   art_size text check (char_length(art_size) <= 120),
   notes text check (char_length(notes) <= 1000),
   fees integer not null default 0 check (fees between 0 and 999999999),
@@ -67,7 +67,9 @@ create table if not exists public.workbook_archives (
 
 alter table public.sales add column if not exists ledger text not null default 'resale' check (ledger in ('resale', 'art'));
 alter table public.sales add column if not exists customer text check (char_length(customer) <= 120);
-alter table public.sales add column if not exists art_item text check (art_item in ('Painting', 'Ornament'));
+alter table public.sales add column if not exists art_item text;
+alter table public.sales drop constraint if exists sales_art_item_check;
+alter table public.sales add constraint sales_art_item_check check (art_item in ('Painting', 'Ornament', 'Other'));
 alter table public.sales add column if not exists art_size text check (char_length(art_size) <= 120);
 alter table public.sales add column if not exists notes text check (char_length(notes) <= 1000);
 -- A missing spreadsheet amount is stored as null (unknown), not as zero.

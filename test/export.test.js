@@ -36,6 +36,14 @@ test('A single-tab export keeps only that sheet plus About', () => {
   assert.equal(sheets[0].rows[0].resold, 'Yes'); // resold status still comes from every sale
 });
 
+test('art export preserves Other separately from an unrecorded type', () => {
+  const art = exportSheets({
+    sales: [{ ...undated, art_item: 'Other' }, { ...undated, id: 's3', art_item: null }],
+    purchases: [], scope: 'All', exportedOn: '2026-12-22'
+  }).find((sheet) => sheet.name === 'Paintings & ornaments');
+  assert.deepEqual(art.rows.map((row) => row.art_item), ['Other', null]);
+});
+
 test('Excel exports capitalize platforms without collapsing different recorded groups', () => {
   const rows = exportSheets({
     sales: [sale, { ...sale, id: 's3', platform: 'Vinted' }],

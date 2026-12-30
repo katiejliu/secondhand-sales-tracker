@@ -200,7 +200,7 @@ function matchesSaleSearch(sale, search) {
 }
 
 export function artItem(row) {
-  if (row?.art_item === 'Painting' || row?.art_item === 'Ornament') return row.art_item;
+  if (row?.art_item === 'Painting' || row?.art_item === 'Ornament' || row?.art_item === 'Other') return row.art_item;
   const name = row?.name?.trim().toLowerCase();
   return name === 'painting' ? 'Painting' : name === 'ornament' ? 'Ornament' : '';
 }

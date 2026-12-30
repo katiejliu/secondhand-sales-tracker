@@ -13,6 +13,9 @@ test('new artwork retains the six entered fields and contributes its price to to
     ['Ornament', 'Blue sky', '4 inches', 'Morgan', '2026-12-29', 2550]);
   assert.equal(earnings(saved), 2550);
   assert.equal(artRecord({ ...fields, item: 'Painting' }, saved, 'USD').name, 'Painting');
+  assert.equal(artRecord({ ...fields, item: 'Other' }, null, 'USD').art_item, 'Other');
+  assert.equal(artItem({ art_item: 'Other', name: 'Cards' }), 'Other');
+  assert.equal(artItem({ art_item: null, name: 'Other' }), '');
   assert.throws(() => artRecord({ ...fields, item: '' }, null, 'USD'), /Choose Painting/);
   assert.throws(() => artRecord({ ...fields, date: '' }, null, 'USD'), /date/);
   assert.throws(() => artRecord({ ...fields, price: '' }, null, 'USD'), /price/);

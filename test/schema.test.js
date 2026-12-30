@@ -56,6 +56,21 @@ test('database keeps records and photos private and prevents double-linking purc
     await assert.rejects(() => db.query("insert into public.purchases (name, category, source, bought_on, purchase_year, currency, cost) values ('x','x','x','2020-01-01',2021,'USD',1)"), { code: '23514' });
     await db.query("insert into public.workbook_archives (filename, checksum, contents) values ('Fictional.xlsx', repeat('a',64), 'AAAA')");
 
+    await db.exec("reset role; alter table public.sales drop constraint sales_art_item_check, add constraint sales_art_item_check check (art_item in ('Painting', 'Ornament'));");
+    await as(a);
+    const addArt = (item) => db.query(`insert into public.sales (name, platform, category, sale_year, currency, ledger, art_item)
+      values ('Sample','Unspecified','Art',2026,'USD','art',$1) returning id`, [item]);
+    await assert.rejects(() => addArt('Other'), { code: '23514' });
+    const originalArt = await addArt('Painting');
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('../scripts/art-other-migration.sql', import.meta.url), 'utf8'));
+    await as(a);
+    assert.equal((await addArt('Other')).rows.length, 1);
+    assert.equal((await addArt(null)).rows.length, 1);
+    await assert.rejects(() => addArt('Invalid'), { code: '23514' });
+    assert.deepEqual((await db.query('select art_item from public.sales where id = $1', [originalArt.rows[0].id])).rows,
+      [{ art_item: 'Painting' }]);
+
     await as(b);
     assert.deepEqual((await db.query('select photo from public.sales')).rows, []);
     assert.deepEqual((await db.query('select id from public.purchases')).rows, []);

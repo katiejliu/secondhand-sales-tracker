@@ -3,8 +3,8 @@ export { artItem } from './sales.js';
 
 export function artRecord(values, existing, currency, photo) {
   const item = values.item;
-  if (item !== 'Painting' && item !== 'Ornament' && !(existing && item === '')) {
-    throw new Error('Choose Painting or Ornament.');
+  if (item !== 'Painting' && item !== 'Ornament' && item !== 'Other' && !(existing && item === '')) {
+    throw new Error('Choose Painting, Ornament or Other.');
   }
   const date = values.date || null;
   if (!date && (!existing || existing.sold_on)) throw new Error('Choose a date.');
