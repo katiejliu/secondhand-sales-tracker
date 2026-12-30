@@ -1,7 +1,7 @@
 import { amountKnown, cents } from './sales.js';
 export { artItem } from './sales.js';
 
-export function artRecord(values, existing, currency) {
+export function artRecord(values, existing, currency, photo) {
   const item = values.item;
   if (item !== 'Painting' && item !== 'Ornament' && !(existing && item === '')) {
     throw new Error('Choose Painting or Ornament.');
@@ -35,5 +35,6 @@ export function artRecord(values, existing, currency) {
     quantity: 1, mine: true, ledger: 'art',
     fees: 0, shipping: 0, item_cost: 0, other: 0, needs_review: false
   });
+  if (photo !== undefined) record.photo = photo;
   return record;
 }

@@ -129,6 +129,7 @@ legend { padding: 0 .25rem; font-weight: 650; font-size: .86rem; }
 fieldset .fineprint { margin-top: .45rem; }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
 .dialog-body img { display: block; max-width: 100%; max-height: 64vh; object-fit: contain; border-radius: 9px; }
+#photo-section { display: grid; gap: .75rem; }
 .photo-controls { display: flex; align-items: center; gap: .65rem; }
 .photo-controls img { width: 90px; height: 72px; object-fit: cover; }
 #delete-confirm p, #delete-purchase-confirm p { margin-bottom: .45rem; }

@@ -254,11 +254,13 @@
           <label>Link a clothing purchase (optional)<select id="link-purchase" name="purchase_id"></select></label>
           <p id="link-help" class="fineprint">Linked cost replaces manual item cost. One purchased item can be linked to one sale in the same currency.</p>
           <p id="kept-costs" class="fineprint" hidden></p>
-          <label>Item photo (optional)<input id="photo-input" type="file" accept="image/*"></label>
-          <p class="fineprint">JPEG, PNG, WebP or another image your browser can open. Max original size: 20 MB.</p>
-          <div id="photo-controls" class="photo-controls" hidden>
-            <img id="photo-preview" alt="Item photo preview">
-            <button id="remove-photo" class="button subtle" type="button">Remove photo</button>
+          <div id="photo-section">
+            <label>Item photo (optional)<input id="photo-input" type="file" accept="image/*"></label>
+            <p class="fineprint">JPEG, PNG, WebP or another image your browser can open. Max original size: 20 MB.</p>
+            <div id="photo-controls" class="photo-controls" hidden>
+              <img id="photo-preview" alt="Item photo preview">
+              <button id="remove-photo" class="button subtle" type="button">Remove photo</button>
+            </div>
           </div>
           <div class="dialog-actions">
             <button id="delete-sale" class="button danger" type="button" hidden>Delete sale</button>
@@ -280,7 +282,7 @@
           <p id="art-form-info" class="fineprint"></p>
           <div class="dialog-actions">
             <button id="delete-art" class="button danger" type="button" hidden>Delete sale</button>
-            <button class="button primary" type="submit">Save sale</button>
+            <button class="button primary" type="submit" id="save-art">Save sale</button>
           </div>
           <div id="delete-art-confirm" class="notice error" hidden>
             <p>Delete this sale and its photo? This cannot be undone.</p>

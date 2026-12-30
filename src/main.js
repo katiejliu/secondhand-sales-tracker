@@ -620,7 +620,7 @@ function startEntry(type, record, linked) {
   refreshLinks(editing?.purchase_id ?? linked?.id ?? '');
   switchEntry();
   entry.showModal();
-  if (editing?.has_photo && artForm.hidden) {
+  if (editing?.has_photo) {
     const task = photoTask;
     setPhotoBusy(true);
     store.photo(editing.id).then((value) => {
@@ -644,6 +644,10 @@ function switchEntry() {
   saleForm.hidden = !sale || art;
   artForm.hidden = !art;
   purchaseForm.hidden = sale;
+  if (sale) {
+    const form = art ? artForm : saleForm;
+    form.insertBefore($('photo-section'), form.querySelector('.dialog-actions'));
+  }
   announce('sale-message');
 }
 
@@ -714,6 +718,7 @@ function showPhoto(photo) {
 function setPhotoBusy(busy) {
   photoBusy = busy;
   $('save-sale').disabled = busy || working;
+  $('save-art').disabled = busy || working;
 }
 
 async function viewPhoto(sale) {
@@ -1329,7 +1334,7 @@ function wire() {
     } catch (error) {
       if (task === photoTask) {
         input.value = '';
-        announce('sale-message', `${error.message} No new photo was attached.`, true);
+        announce('sale-message', `${error.message} The previous photo selection was not changed.`, true);
       }
     } finally {
       if (task === photoTask) setPhotoBusy(false);
@@ -1376,10 +1381,10 @@ function wire() {
   };
   artForm.onsubmit = (event) => {
     event.preventDefault();
-    if (working) return;
+    if (photoBusy || working) return;
     const values = new FormData(artForm);
     try {
-      const record = artRecord(Object.fromEntries(values), editing, $('currency-filter').value);
+      const record = artRecord(Object.fromEntries(values), editing, $('currency-filter').value, photoValue);
       void mutate(() => store.save(editing?.id, record), 'Sale saved. If it is not shown, check your current filters.', entry, 'sale-message');
     } catch (error) {
       announce('sale-message', error.message, true);
