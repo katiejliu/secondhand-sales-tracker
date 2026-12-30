@@ -137,6 +137,16 @@
         </section>
         <section class="panel ledger" aria-labelledby="sales-title">
           <div class="panel-heading"><div><p class="eyebrow">TRANSACTIONS</p><h2 id="sales-title">Sales log</h2></div><span id="sale-count" class="badge"></span></div>
+          <div id="art-mapping" hidden>
+            <button type="button" class="button subtle" id="preview-art-mapping">Review older artwork fields</button>
+            <p class="fineprint">Preview suggested item types, sizes and descriptions from older imports. Dates, amounts, customers and original notes stay unchanged.</p>
+            <div id="art-mapping-preview" hidden>
+              <p id="art-mapping-summary" role="status"></p>
+              <details><summary>Review proposed changes</summary><ul id="art-mapping-list" class="drill-list"></ul></details>
+              <button type="button" class="button primary" id="apply-art-mapping">Apply these suggestions</button>
+            </div>
+            <p id="art-mapping-status" role="status" class="notice" hidden></p>
+          </div>
           <div class="review-controls" id="sales-review-controls" hidden>
             <label class="checkbox"><input type="checkbox" id="review-only"> Show only sales needing review</label>
             <label class="checkbox"><input type="checkbox" id="include-unreviewed"> Include unreviewed amounts in reports</label>

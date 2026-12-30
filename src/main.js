@@ -5,6 +5,7 @@ import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
 import { browserLedger } from './store.js';
 import { artItem, artRecord } from './art.js';
+import { planArtMapping } from './art-reconcile.js';
 
 const $ = (id) => document.getElementById(id);
 const saleForm = $('sale-form');
@@ -46,6 +47,7 @@ const searches = { resale: '', art: '', purchases: '' };
 const pageLength = 30;
 let salePage = 0;
 let purchasePage = 0;
+let artMappingPlan;
 
 function node(tag, label, className) {
   const element = document.createElement(tag);
@@ -191,6 +193,7 @@ function showTab(tab) {
   $('platform-filter-label').hidden = ledgerView === 'art';
   $('category-filter-label').hidden = ledgerView === 'art';
   $('art-item-filter-label').hidden = ledgerView !== 'art';
+  $('art-mapping').hidden = ledgerView !== 'art';
   for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
   $('export-ledger').textContent = `Export ${ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales'} to Excel`;
   announce('export-ledger-status');
@@ -494,6 +497,9 @@ function updateMode(next) {
   if (next === user) return;
   user = next;
   searches.resale = searches.art = searches.purchases = '';
+  artMappingPlan = undefined;
+  $('art-mapping-preview').hidden = true;
+  announce('art-mapping-status');
   $('purchase-search').value = '';
   snapshot++;
   loading = false;
@@ -1084,6 +1090,57 @@ function wire() {
   for (const id of ['period', 'platform-filter', 'category-filter', 'art-item-filter', 'currency-filter', 'nc-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
+  $('preview-art-mapping').onclick = () => {
+    if (loading || working) return;
+    artMappingPlan = planArtMapping(allSales);
+    const { proposals, untyped } = artMappingPlan;
+    $('art-mapping-list').replaceChildren(...proposals.map(({ expected, patch }) =>
+      node('li', `${expected.name} · ${expected.description} → ${[
+        patch.art_item && `Item: ${patch.art_item}`,
+        patch.art_size && `Size: ${patch.art_size}`,
+        patch.description && `Description: ${patch.description}`
+      ].filter(Boolean).join(' · ')}`)));
+    $('art-mapping-summary').textContent = `${proposals.length} entries have suggested changes. ${untyped} entries would still have no recorded item type and need individual review.`;
+    $('apply-art-mapping').disabled = proposals.length === 0;
+    $('art-mapping-preview').hidden = false;
+    announce('art-mapping-status');
+  };
+  $('apply-art-mapping').onclick = async () => {
+    if (loading || working || !artMappingPlan?.proposals.length) return;
+    const version = snapshot;
+    const owner = user;
+    const proposals = artMappingPlan.proposals;
+    let updated = 0;
+    let skipped = 0;
+    let failure = '';
+    const applied = [];
+    working = true;
+    $('preview-art-mapping').disabled = true;
+    $('apply-art-mapping').disabled = true;
+    try {
+      const update = await store.prepareArtMapping(owner);
+      for (const { expected, patch } of proposals) {
+        if (version !== snapshot) throw new Error('The active account changed.');
+        if (await update(expected, patch)) { updated++; applied.push({ expected, patch }); }
+        else skipped++;
+      }
+      const current = new Map((await store.list()).map((row) => [row.id, row]));
+      const verified = applied.filter(({ expected, patch }) =>
+        Object.entries(patch).every(([key, value]) => current.get(expected.id)?.[key] === value)).length;
+      if (verified !== updated) failure = `Only ${verified} of ${updated} confirmed updates still match on re-read.`;
+    } catch (error) {
+      failure = `Stopped: ${error.message} The last attempted update may need checking.`;
+    } finally {
+      working = false;
+      $('preview-art-mapping').disabled = false;
+      artMappingPlan = undefined;
+      $('art-mapping-preview').hidden = true;
+      if (version === snapshot) {
+        await reload();
+        announce('art-mapping-status', `${updated} updates confirmed; ${skipped} changed or missing entries skipped. ${failure} Review remaining unrecorded types before updating them.`, Boolean(failure));
+      }
+    }
+  };
   $('sale-search').addEventListener('input', (event) => {
     searches[ledgerView] = event.currentTarget.value;
     announce('export-ledger-status');

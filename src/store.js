@@ -1,5 +1,6 @@
 import { createAuthSession } from './auth-session.js';
 import { localDate } from './sales.js';
+import { artMappingGuardFields, conditionalArtUpdate } from './art-reconcile.js';
 
 const demoKey = 'secondhand-fictional-demo-v1';
 const purchaseKey = 'secondhand-fictional-purchases-v1';
@@ -76,6 +77,16 @@ function openLocal(privateMode) {
       if (id) rows[index] = { ...rows[index], ...values };
       else rows.push({ id: crypto.randomUUID(), photo: null, ...values });
       write(rows);
+    },
+    async prepareArtMapping() {
+      return async (expected, patch) => {
+        const rows = read();
+        const index = rows.findIndex((row) => row.id === expected.id);
+        if (index < 0 || artMappingGuardFields.some((key) => (rows[index][key] ?? null) !== expected[key])) return false;
+        rows[index] = { ...rows[index], ...patch };
+        write(rows);
+        return true;
+      };
     },
     async import(rows) {
       const current = read();
@@ -216,6 +227,13 @@ export function openStore(url, key, privateMode = false) {
     async save(id, values) {
       const query = id ? sales().update(values).eq('id', id) : sales().insert(values);
       unwrap(await query.select('id').single());
+    },
+    async prepareArtMapping(owner) {
+      const client = auth.client;
+      const { data: { user }, error } = await client.auth.getUser();
+      if (error) throw new Error(error.message);
+      if (!user || user.id !== owner) throw new Error('The signed-in account changed. Refresh the preview.');
+      return async (expected, patch) => unwrap(await conditionalArtUpdate(client, owner, expected, patch)).length === 1;
     },
     async import(rows) {
       let added = 0;
