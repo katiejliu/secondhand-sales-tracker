@@ -49,6 +49,8 @@ test('NC filter includes only explicitly tagged sales and composes with searches
   const exported = filterSalesByLedgerSearch([marked, art, ...other], filters, { resale: 'jacket', art: 'painting' });
   assert.deepEqual(exported, [marked, art]);
   assert.equal(totals(exported).net, -280);
+  const nonNcArt = { ...art, sold_in_nc: null };
+  assert.deepEqual(filterSalesByLedgerSearch([nonNcArt, ...other], filters, { resale: 'jacket', art: 'painting' }), [nonNcArt]);
 });
 
 test('category suggestions apply clear item keywords without guessing ambiguous listings', () => {

@@ -185,6 +185,9 @@ function showTab(tab) {
   $('sale-search').placeholder = ledgerView === 'art' ? 'Item, customer, description or notes' : 'Item, description, platform or notes';
   $('sales-view').hidden = tab === 'purchases';
   $('purchases-view').hidden = tab !== 'purchases';
+  $('nc-filter-label').hidden = ledgerView === 'art';
+  $('nc-summary').hidden = ledgerView === 'art';
+  $('export-location-note').hidden = ledgerView === 'art';
   for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
   $('export-ledger').textContent = `Export ${ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales'} to Excel`;
   announce('export-ledger-status');
@@ -251,7 +254,7 @@ async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, sc
 
 function currentFilters() {
   const [start, end] = dateRange($('period').value, $('from').value, $('through').value);
-  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView], ncOnly: $('nc-filter').value === 'nc' };
+  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView], ncOnly: ledgerView === 'resale' && $('nc-filter').value === 'nc' };
 }
 
 function renderSales() {
@@ -345,7 +348,7 @@ function renderSales() {
       }
       if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
       if (sale.mine === false) details.push('Not mine');
-      if (sale.sold_in_nc === true) details.push('Sold from NC');
+      if (ledgerView === 'resale' && sale.sold_in_nc === true) details.push('Sold from NC');
       if (sale.purchase_id) details.push('Linked purchase');
       if (totalCost(sale)) details.push(`${money(totalCost(sale), sale.currency)} recorded costs subtracted`);
       if (sale.customer) details.push(`Customer: ${sale.customer}`);
@@ -1099,7 +1102,7 @@ function wire() {
     $('period').value = 'year';
     $('platform-filter').value = '';
     $('category-filter').value = '';
-    $('nc-filter').value = 'all';
+    if (ledgerView === 'resale') $('nc-filter').value = 'all';
     $('currency-filter').value = $('currency-filter').options[0]?.value ?? 'USD';
     $('from').value = '';
     $('through').value = '';
@@ -1422,7 +1425,7 @@ function wire() {
     if (filtered && filters.start && filters.end && filters.start > filters.end) throw new Error('The start date must be on or before the end date.');
     const chosen = filtered ? filterSalesByLedgerSearch(allSales, filters, searches) : allSales;
     const scope = filtered
-      ? `Sales and paintings matching: ${describeFilters({ ...filters, search: '' })}. Sales search: ${searches.resale.trim() || '(none)'}; paintings search: ${searches.art.trim() || '(none)'}. Entries needing review are included and marked. All clothing purchases.`
+      ? `Sales and paintings matching: ${describeFilters({ ...filters, search: '' })}${filters.ncOnly ? ' (NC filter applies only to Sales)' : ''}. Sales search: ${searches.resale.trim() || '(none)'}; paintings search: ${searches.art.trim() || '(none)'}. Entries needing review are included and marked. All clothing purchases.`
       : 'All sales, paintings & ornaments and clothing purchases in your account, in every currency.';
     await downloadXlsx({ sales: chosen, purchases, scope }, `secondhand-${filtered ? 'filtered' : 'all'}`);
     announce('data-status', `Excel file downloaded with ${chosen.length} sale${chosen.length === 1 ? '' : 's'} and ${purchases.length} purchase${purchases.length === 1 ? '' : 's'}. It contains your private records; keep it somewhere safe.`);

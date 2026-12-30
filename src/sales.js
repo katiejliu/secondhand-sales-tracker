@@ -210,8 +210,9 @@ export function filterSales(sales, { start, end, platform, category, currency, s
 }
 
 export function filterSalesByLedgerSearch(sales, filters, searches) {
-  return filterSales(sales, { ...filters, search: '' })
-    .filter((sale) => matchesSaleSearch(sale, searches[sale.ledger ?? 'resale'] ?? ''));
+  return filterSales(sales, { ...filters, search: '', ncOnly: false })
+    .filter((sale) => (sale.ledger === 'art' || !filters.ncOnly || sale.sold_in_nc === true) &&
+      matchesSaleSearch(sale, searches[sale.ledger ?? 'resale'] ?? ''));
 }
 
 export const trendKey = (sale, byYear = false) => byYear ? `${yearSpan(sale)}-year` : sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;
