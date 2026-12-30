@@ -3,7 +3,7 @@ const sourcePattern = /^(?:Month: [A-Za-z]+ · )?From (Paintings|Ornament Sales|
 const sizePattern = /\b(\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?)\b/gi;
 const paintingSubject = /^(?:\d+\s+)?\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?\s+(?:house|houses|children|portrait|pet|pets|dog|dogs|boat|horse|landscape|food truck|watercolor|acrylic)\b/i;
 
-export const artMappingGuardFields = ['ledger', 'platform', 'name', 'description', 'notes', 'art_item', 'art_size', 'customer'];
+export const artMappingGuardFields = ['ledger', 'platform', 'name', 'description', 'notes', 'art_item', 'art_size', 'customer', 'sold_on', 'sale_year', 'sale_year_end', 'import_key'];
 
 export function conditionalArtUpdate(client, owner, expected, patch) {
   let query = client.from('sales').update(patch).eq('id', expected.id).eq('owner_id', owner);
@@ -74,4 +74,31 @@ export function planArtCustomers(rows) {
     });
   }
   return { proposals, existing };
+}
+
+export function planArtMonthDates(rows) {
+  const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const platforms = { Paintings: 'Paintings', 'Ornament Sales': 'Ornament orders', 'Lew Wilson': 'Lew Wilson' };
+  const proposals = [];
+  const skipped = { noMonth: 0, dated: 0, range: 0, unclear: 0 };
+  for (const row of rows) {
+    if (row.ledger !== 'art') continue;
+    const description = row.description ?? '';
+    const tokens = [...description.matchAll(/(?:^| · )Month: ([^·]+?)(?= · |$)/gi)];
+    if (!tokens.length) { skipped.noMonth++; continue; }
+    if (row.sold_on != null) { skipped.dated++; continue; }
+    if (row.sale_year_end != null) { skipped.range++; continue; }
+    const provenance = /(?:^| · )Month: ([A-Za-z]+) · From (Paintings|Ornament Sales|Lew Wilson), row (\d+)(?: · |$)/.exec(description);
+    const month = provenance ? months.indexOf(provenance[1].toLowerCase()) : -1;
+    if (tokens.length !== 1 || !provenance || month < 0 || row.platform !== platforms[provenance[2]] ||
+        !Number.isInteger(row.sale_year) || row.sale_year < 1900 || row.sale_year > 9999) {
+      skipped.unclear++;
+      continue;
+    }
+    proposals.push({
+      expected: Object.fromEntries(['id', ...artMappingGuardFields].map((key) => [key, row[key] ?? null])),
+      patch: { sold_on: `${row.sale_year}-${String(month + 1).padStart(2, '0')}-01` }
+    });
+  }
+  return { proposals, skipped };
 }

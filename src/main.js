@@ -5,7 +5,7 @@ import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
 import { browserLedger } from './store.js';
 import { artItem, artRecord } from './art.js';
-import { planArtCustomers, planArtMapping } from './art-reconcile.js';
+import { planArtCustomers, planArtMapping, planArtMonthDates } from './art-reconcile.js';
 
 const $ = (id) => document.getElementById(id);
 const saleForm = $('sale-form');
@@ -1103,7 +1103,7 @@ function wire() {
   }
   function previewArtMapping(kind) {
     if (loading || working) return;
-    artMappingPlan = kind === 'customers' ? planArtCustomers(allSales) : planArtMapping(allSales);
+    artMappingPlan = kind === 'customers' ? planArtCustomers(allSales) : kind === 'months' ? planArtMonthDates(allSales) : planArtMapping(allSales);
     artMappingPlan.kind = kind;
     const { proposals, untyped } = artMappingPlan;
     $('art-mapping-list').replaceChildren(...proposals.map(({ expected, patch }) =>
@@ -1111,17 +1111,24 @@ function wire() {
         patch.art_item && `Item: ${patch.art_item}`,
         patch.art_size && `Size: ${patch.art_size}`,
         patch.customer && `Customer: ${patch.customer}`,
+        patch.sold_on && `Date: ${patch.sold_on} (first of recorded month)`,
         patch.description && `Description: ${patch.description}`
       ].filter(Boolean).join(' · ')}`)));
-    $('art-mapping-summary').textContent = kind === 'customers'
-      ? `${proposals.length} entries have suggested customer names. ${artMappingPlan.existing} matching entries already have a customer and will not be changed. Other sources need individual review.`
-      : `${proposals.length} entries have suggested changes. ${untyped} entries would still have no recorded item type and need individual review.`;
+    if (kind === 'months') {
+      const { noMonth, dated, range, unclear } = artMappingPlan.skipped;
+      $('art-mapping-summary').textContent = `${proposals.length} dates can be set to the first of the recorded month, not the actual day. ${dated} already dated, ${range} year ranges, ${unclear} unclear, and ${noMonth} without a month will be left unchanged.`;
+    } else {
+      $('art-mapping-summary').textContent = kind === 'customers'
+        ? `${proposals.length} entries have suggested customer names. ${artMappingPlan.existing} matching entries already have a customer and will not be changed. Other sources need individual review.`
+        : `${proposals.length} entries have suggested changes. ${untyped} entries would still have no recorded item type and need individual review.`;
+    }
     $('apply-art-mapping').disabled = proposals.length === 0;
     $('art-mapping-preview').hidden = false;
     announce('art-mapping-status');
   }
   $('preview-art-mapping').onclick = () => previewArtMapping('art');
   $('preview-art-customers').onclick = () => previewArtMapping('customers');
+  $('preview-art-months').onclick = () => previewArtMapping('months');
   $('apply-art-mapping').onclick = async () => {
     if (loading || working || !artMappingPlan?.proposals.length) return;
     const version = snapshot;
@@ -1135,6 +1142,7 @@ function wire() {
     working = true;
     $('preview-art-mapping').disabled = true;
     $('preview-art-customers').disabled = true;
+    $('preview-art-months').disabled = true;
     $('apply-art-mapping').disabled = true;
     announce('art-mapping-status', `Applying updates: 0 of ${proposals.length} checked.`);
     try {
@@ -1157,6 +1165,7 @@ function wire() {
       working = false;
       $('preview-art-mapping').disabled = false;
       $('preview-art-customers').disabled = false;
+      $('preview-art-months').disabled = false;
       artMappingPlan = undefined;
       $('art-mapping-preview').hidden = true;
       if (version === snapshot) {
