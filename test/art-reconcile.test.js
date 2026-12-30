@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { artMappingGuardFields, conditionalArtUpdate, planArtMapping, proposeArtMapping } from '../src/art-reconcile.js';
+import { artMappingGuardFields, conditionalArtUpdate, planArtCustomers, planArtMapping, proposeArtMapping } from '../src/art-reconcile.js';
 import { openStore } from '../src/store.js';
 
 const painting = {
@@ -79,4 +79,36 @@ test('authenticated update scopes owner and guards every input used in the propo
     const value = proposal.expected[key];
     assert.ok(operations.some((operation) => operation[0] === (value === null ? 'is' : 'eq') && operation[1] === key && operation[2] === value));
   }
+});
+
+test('customer suggestions use clear person and marketplace notes, never replace an existing customer', async () => {
+  const rows = [
+    { ...painting, id: 'a', customer: null, notes: 'Sold via: Ada - FB Marketplace · Status: Paid' },
+    { ...painting, id: 'b', customer: '', notes: 'Sold via: FB Marketplace - Bea · Status: Paid' },
+    { ...painting, id: 'c', customer: 'Edited name', notes: 'Sold via: Cara - FB Marketplace' },
+    { ...painting, id: 'd', customer: null, notes: 'Sold via: Facebook Marketplace' },
+    { ...painting, id: 'e', customer: null, notes: 'Sold via: Craft Fair' },
+    { ...painting, id: 'f', customer: null, ledger: 'resale', notes: 'Sold via: Ada - FB Marketplace' }
+  ];
+  const plan = planArtCustomers(rows);
+  assert.deepEqual(plan.proposals.map(({ patch }) => patch.customer), ['Ada', 'Bea']);
+  assert.equal(plan.existing, 1);
+  const state = new Map();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: (key) => state.get(key) ?? null, setItem: (key, value) => state.set(key, value) }
+  });
+  const store = openStore('', '', true);
+  await store.save(null, rows[0]);
+  const before = (await store.list())[0];
+  const proposal = planArtCustomers([before]).proposals[0];
+  const update = await store.prepareArtMapping();
+  await store.save(before.id, { customer: 'Different name' });
+  assert.equal(await update(proposal.expected, proposal.patch), false);
+  assert.equal((await store.list())[0].customer, 'Different name');
+  await store.save(before.id, { customer: null });
+  assert.equal(await update(proposal.expected, proposal.patch), true);
+  const after = (await store.list())[0];
+  assert.equal(after.customer, 'Ada');
+  assert.equal(after.notes, rows[0].notes);
+  assert.equal(planArtCustomers([after]).proposals.length, 0);
 });

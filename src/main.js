@@ -5,7 +5,7 @@ import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
 import { browserLedger } from './store.js';
 import { artItem, artRecord } from './art.js';
-import { planArtMapping } from './art-reconcile.js';
+import { planArtCustomers, planArtMapping } from './art-reconcile.js';
 
 const $ = (id) => document.getElementById(id);
 const saleForm = $('sale-form');
@@ -1095,32 +1095,40 @@ function wire() {
   for (const id of ['period', 'platform-filter', 'category-filter', 'art-item-filter', 'currency-filter', 'nc-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
-  $('preview-art-mapping').onclick = () => {
+  function previewArtMapping(kind) {
     if (loading || working) return;
-    artMappingPlan = planArtMapping(allSales);
+    artMappingPlan = kind === 'customers' ? planArtCustomers(allSales) : planArtMapping(allSales);
+    artMappingPlan.kind = kind;
     const { proposals, untyped } = artMappingPlan;
     $('art-mapping-list').replaceChildren(...proposals.map(({ expected, patch }) =>
       node('li', `${expected.name} · ${expected.description} → ${[
         patch.art_item && `Item: ${patch.art_item}`,
         patch.art_size && `Size: ${patch.art_size}`,
+        patch.customer && `Customer: ${patch.customer}`,
         patch.description && `Description: ${patch.description}`
       ].filter(Boolean).join(' · ')}`)));
-    $('art-mapping-summary').textContent = `${proposals.length} entries have suggested changes. ${untyped} entries would still have no recorded item type and need individual review.`;
+    $('art-mapping-summary').textContent = kind === 'customers'
+      ? `${proposals.length} entries have suggested customer names. ${artMappingPlan.existing} matching entries already have a customer and will not be changed. Other sources need individual review.`
+      : `${proposals.length} entries have suggested changes. ${untyped} entries would still have no recorded item type and need individual review.`;
     $('apply-art-mapping').disabled = proposals.length === 0;
     $('art-mapping-preview').hidden = false;
     announce('art-mapping-status');
-  };
+  }
+  $('preview-art-mapping').onclick = () => previewArtMapping('art');
+  $('preview-art-customers').onclick = () => previewArtMapping('customers');
   $('apply-art-mapping').onclick = async () => {
     if (loading || working || !artMappingPlan?.proposals.length) return;
     const version = snapshot;
     const owner = user;
     const proposals = artMappingPlan.proposals;
+    const kind = artMappingPlan.kind;
     let updated = 0;
     let skipped = 0;
     let failure = '';
     const applied = [];
     working = true;
     $('preview-art-mapping').disabled = true;
+    $('preview-art-customers').disabled = true;
     $('apply-art-mapping').disabled = true;
     announce('art-mapping-status', `Applying updates: 0 of ${proposals.length} checked.`);
     try {
@@ -1142,11 +1150,12 @@ function wire() {
     } finally {
       working = false;
       $('preview-art-mapping').disabled = false;
+      $('preview-art-customers').disabled = false;
       artMappingPlan = undefined;
       $('art-mapping-preview').hidden = true;
       if (version === snapshot) {
         await reload();
-        announce('art-mapping-status', `${updated} updates confirmed; ${skipped} changed or missing entries skipped. ${failure} Review remaining unrecorded types before updating them.`, Boolean(failure));
+        announce('art-mapping-status', `${updated} updates confirmed; ${skipped} changed or missing entries skipped. ${failure}${kind === 'art' ? ' Review remaining unrecorded types before updating them.' : ''}`, Boolean(failure));
       }
     }
   };

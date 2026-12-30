@@ -3,7 +3,7 @@ const sourcePattern = /^(?:Month: [A-Za-z]+ · )?From (Paintings|Ornament Sales|
 const sizePattern = /\b(\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?)\b/gi;
 const paintingSubject = /^(?:\d+\s+)?\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?\s+(?:house|houses|children|portrait|pet|pets|dog|dogs|boat|horse|landscape|food truck|watercolor|acrylic)\b/i;
 
-export const artMappingGuardFields = ['ledger', 'platform', 'name', 'description', 'notes', 'art_item', 'art_size'];
+export const artMappingGuardFields = ['ledger', 'platform', 'name', 'description', 'notes', 'art_item', 'art_size', 'customer'];
 
 export function conditionalArtUpdate(client, owner, expected, patch) {
   let query = client.from('sales').update(patch).eq('id', expected.id).eq('owner_id', owner);
@@ -53,4 +53,25 @@ export function planArtMapping(rows) {
   const proposals = artwork.map(proposeArtMapping).filter(Boolean);
   const untyped = artwork.filter((row) => !row.art_item && !proposals.some((entry) => entry.expected.id === row.id && entry.patch.art_item)).length;
   return { proposals, untyped };
+}
+
+export function planArtCustomers(rows) {
+  const person = String.raw`([\p{Lu}][\p{L}'’-]*(?:\s+[\p{Lu}][\p{L}'’-]*)?)`;
+  const source = new RegExp(String.raw`(?:^| · )Sold via: (?:${person} - FB Marketplace|FB Marketplace - ${person})(?: · |$)`, 'u');
+  const proposals = [];
+  let existing = 0;
+  for (const row of rows) {
+    if (row.ledger !== 'art') continue;
+    const match = source.exec(row.notes ?? '');
+    if (!match) continue;
+    if (row.customer != null && row.customer !== '') {
+      existing++;
+      continue;
+    }
+    proposals.push({
+      expected: Object.fromEntries(['id', ...artMappingGuardFields].map((key) => [key, row[key] ?? null])),
+      patch: { customer: match[1] || match[2] }
+    });
+  }
+  return { proposals, existing };
 }
