@@ -188,6 +188,8 @@ function showTab(tab) {
   $('sale-search').placeholder = ledgerView === 'art' ? 'Item, customer, description or notes' : 'Item, description, platform or notes';
   $('sales-view').hidden = tab === 'purchases';
   $('purchases-view').hidden = tab !== 'purchases';
+  $('average-metric').hidden = ledgerView === 'art';
+  $('sales-metrics').classList.toggle('art-metrics', ledgerView === 'art');
   $('nc-filter-label').hidden = ledgerView === 'art';
   $('nc-summary').hidden = ledgerView === 'art';
   $('platform-filter-label').hidden = ledgerView === 'art';
