@@ -20,6 +20,10 @@ test('proposes only evidence-backed fields without discarding provenance or exis
   assert.equal(proposeArtMapping({ ...painting, platform: 'Other' }), null);
   assert.equal(proposeArtMapping({ ...painting, description: 'From Paintings, row 42 · my note' }), null);
   assert.equal(proposeArtMapping({ ...painting, name: 'Paintings row 118' }), null);
+  assert.deepEqual(proposeArtMapping({ ...painting, name: 'Paintings row 42', notes: 'Column B (item or customer unclear): dog painting · Status: Paid' }).patch,
+    { art_item: 'Painting', description: 'dog painting · From Paintings, row 42' });
+  assert.deepEqual(proposeArtMapping({ ...painting, name: 'Paintings row 42', notes: 'Column B (item or customer unclear): pointe shoe reindeer · Status: Paid' }).patch,
+    { description: 'pointe shoe reindeer · From Paintings, row 42' });
   const mixed = proposeArtMapping({ ...painting, name: 'pottery, cards and bags' }).patch;
   assert.deepEqual(mixed, { description: 'pottery, cards and bags · From Paintings, row 42' });
   assert.equal(proposeArtMapping({ ...painting, name: 'Painting and ornament' }).patch.art_item, undefined);

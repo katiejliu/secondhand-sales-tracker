@@ -22,20 +22,26 @@ export function proposeArtMapping(row) {
   if (row.platform !== expectedPlatform) return null;
   const name = row.name?.trim();
   if (!name) return null;
-  const placeholder = new RegExp(`^${sheet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} row \\d+$`, 'i').test(name);
+  const placeholderMatch = new RegExp(`^${sheet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} row (\\d+)$`, 'i').exec(name);
+  if (placeholderMatch && placeholderMatch[1] !== source[2]) return null;
+  const placeholder = Boolean(placeholderMatch);
+  const legacyText = placeholder && sheet === 'Paintings'
+    ? /^Column B \(item or customer unclear\): ([^·]+?)(?: · |$)/.exec(row.notes ?? '')?.[1].trim()
+    : '';
+  const itemText = legacyText || (placeholder ? '' : name);
   const patch = {};
-  const mentionsOrnament = /\bornaments?\b/i.test(name);
-  const mentionsPainting = /\bpaintings?\b/i.test(name);
-  if (!row.art_item && !placeholder && !(mentionsPainting && mentionsOrnament)) {
+  const mentionsOrnament = /\bornaments?\b/i.test(itemText);
+  const mentionsPainting = /\bpaintings?\b/i.test(itemText);
+  if (!row.art_item && itemText && !(mentionsPainting && mentionsOrnament)) {
     if (sheet === 'Ornament Sales' && !mentionsPainting || mentionsOrnament) patch.art_item = 'Ornament';
-    else if (mentionsPainting || (sheet === 'Paintings' && paintingSubject.test(name))) patch.art_item = 'Painting';
+    else if (mentionsPainting || (sheet === 'Paintings' && paintingSubject.test(itemText))) patch.art_item = 'Painting';
   }
-  if (!row.art_size && sheet === 'Paintings') {
-    const sizes = [...name.matchAll(sizePattern)];
-    if (sizes.length === 1 && paintingSubject.test(name)) patch.art_size = sizes[0][1].replace(/\s*[x×]\s*/i, 'x');
+  if (!row.art_size && sheet === 'Paintings' && itemText) {
+    const sizes = [...itemText.matchAll(sizePattern)];
+    if (sizes.length === 1 && paintingSubject.test(itemText)) patch.art_size = sizes[0][1].replace(/\s*[x×]\s*/i, 'x');
   }
-  if (!placeholder && !/^(?:painting|ornament)$/i.test(name)) {
-    const description = `${name} · ${row.description}`;
+  if (itemText && !/^(?:painting|ornament)$/i.test(itemText)) {
+    const description = `${itemText} · ${row.description}`;
     if (description.length <= 1000) patch.description = description;
   }
   if (!Object.keys(patch).length) return null;
