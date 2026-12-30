@@ -29,6 +29,8 @@ test('proposes only evidence-backed fields without discarding provenance or exis
   assert.equal(proposeArtMapping({ ...painting, name: 'Painting and ornament' }).patch.art_item, undefined);
   assert.equal(proposeArtMapping({ ...painting, name: 'Dog', platform: 'Ornament orders', description: 'From Ornament Sales, row 3' }).patch.art_item, 'Ornament');
   assert.equal(proposeArtMapping({ ...painting, name: '3 paintings', platform: 'Lew Wilson', description: 'From Lew Wilson, row 7' }).patch.art_item, 'Painting');
+  assert.deepEqual(proposeArtMapping({ ...painting, name: 'Drawing of a pet', description: 'From Paintings, row 131 · Listed under the "2014-15" heading in row 130 (sold sometime in 2014–2015)' }).patch,
+    { description: 'Drawing of a pet · From Paintings, row 131 · Listed under the "2014-15" heading in row 130 (sold sometime in 2014–2015)' });
 });
 
 test('conditional application skips concurrent edits, preserves other fields, and is repeatable', async () => {

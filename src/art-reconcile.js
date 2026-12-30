@@ -1,5 +1,5 @@
 // Only derive fields from clearly identified legacy artwork imports.
-const sourcePattern = /^(?:Month: [A-Za-z]+ · )?From (Paintings|Ornament Sales|Lew Wilson), row (\d+)(?: · Amount was (?:0 in the spreadsheet|blank in the spreadsheet; enter it when known))?$/;
+const sourcePattern = /^(?:Month: [A-Za-z]+ · )?From (Paintings|Ornament Sales|Lew Wilson), row (\d+)(?: · Amount was (?:0 in the spreadsheet|blank in the spreadsheet; enter it when known)| · Listed under the "\d{4}-\d{2,4}" heading in row \d+ \(sold sometime in \d{4}[–-]\d{4}\))?$/;
 const sizePattern = /\b(\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?)\b/gi;
 const paintingSubject = /^(?:\d+\s+)?\d{1,2}(?:\.\d+)?\s*[x×]\s*\d{1,2}(?:\.\d+)?\s+(?:house|houses|children|portrait|pet|pets|dog|dogs|boat|horse|landscape|food truck|watercolor|acrylic)\b/i;
 

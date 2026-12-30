@@ -1117,12 +1117,16 @@ function wire() {
     working = true;
     $('preview-art-mapping').disabled = true;
     $('apply-art-mapping').disabled = true;
+    announce('art-mapping-status', `Applying updates: 0 of ${proposals.length} checked.`);
     try {
       const update = await store.prepareArtMapping(owner);
       for (const { expected, patch } of proposals) {
         if (version !== snapshot) throw new Error('The active account changed.');
         if (await update(expected, patch)) { updated++; applied.push({ expected, patch }); }
         else skipped++;
+        if ((updated + skipped) % 10 === 0) {
+          announce('art-mapping-status', `Applying updates: ${updated + skipped} of ${proposals.length} checked.`);
+        }
       }
       const current = new Map((await store.list()).map((row) => [row.id, row]));
       const verified = applied.filter(({ expected, patch }) =>
