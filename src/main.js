@@ -4,15 +4,18 @@ import { openStore } from './store.js';
 import { compressPhoto } from './photo.js';
 import { loadCaptcha } from './captcha.js';
 import { browserLedger } from './store.js';
+import { artItem, artRecord } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const saleForm = $('sale-form');
+const artForm = $('art-form');
 const purchaseForm = $('purchase-form');
 const importForm = $('import-form');
 const entry = $('sale-dialog');
 const imports = $('import-dialog');
 const photoDialog = $('view-photo');
 const saleField = (name) => saleForm.elements.namedItem(name);
+const artField = (name) => artForm.elements.namedItem(name);
 const purchaseField = (name) => purchaseForm.elements.namedItem(name);
 const manualCategories = new WeakSet();
 let store;
@@ -335,6 +338,11 @@ function renderSales() {
         }
       }
       const details = [displayPlatform(sale.platform), sale.category, sale.sold_on ? dateLabel(sale.sold_on) : yearLabel(sale)];
+      if (sale.ledger === 'art') {
+        if (sale.art_item && sale.art_item !== sale.name) details.push(sale.art_item);
+        if (sale.description) details.push(sale.description);
+        if (sale.art_size) details.push(`Size: ${sale.art_size}`);
+      }
       if (sale.quantity !== 1) details.push(sale.quantity === null ? 'Qty unknown' : `${sale.quantity} items`);
       if (sale.mine === false) details.push('Not mine');
       if (sale.sold_in_nc === true) details.push('Sold from NC');
@@ -522,6 +530,7 @@ function startEntry(type, record, linked) {
   editing = type === 'sale' ? record : null;
   editingPurchase = type === 'purchase' ? record : null;
   saleForm.reset();
+  artForm.reset();
   purchaseForm.reset();
   photoValue = undefined;
   photoTask++;
@@ -529,6 +538,7 @@ function startEntry(type, record, linked) {
   showPhoto();
   announce('sale-message');
   $('delete-confirm').hidden = true;
+  $('delete-art-confirm').hidden = true;
   $('delete-purchase-confirm').hidden = true;
   $('entry-type').value = type;
   $('entry-type-label').hidden = Boolean(record || linked);
@@ -560,6 +570,14 @@ function startEntry(type, record, linked) {
   updateAmountKind();
   $('unknown-date').hidden = !editing || Boolean(editing.sold_on);
   $('unknown-date').textContent = editing ? `This import is year-only (${editing.sale_year}). You can add the actual sale date.` : '';
+  artField('item').value = artItem(editing);
+  artField('description').value = editing?.description ?? '';
+  artField('size').value = editing?.art_size ?? '';
+  artField('customer').value = editing?.customer ?? '';
+  artField('date').value = sold;
+  artField('price').value = editing && amountKnown(editing) ? ((editing.payout ?? editing.gross) / 100).toFixed(2) : '';
+  $('art-form-info').textContent = `${editing ? `Existing item name: ${editing.name}. ` : ''}Price is in ${currency}.${editing && !editing.sold_on ? ` The existing year ${yearSpan(editing)} is kept if the date stays blank.` : ''}${editing ? ' Other previously recorded details and costs are kept.' : ''}`;
+  $('delete-art').hidden = !editing;
 
   purchaseField('name').value = editingPurchase?.name ?? '';
   purchaseField('description').value = editingPurchase?.description ?? '';
@@ -587,7 +605,7 @@ function startEntry(type, record, linked) {
   refreshLinks(editing?.purchase_id ?? linked?.id ?? '');
   switchEntry();
   entry.showModal();
-  if (editing?.has_photo) {
+  if (editing?.has_photo && artForm.hidden) {
     const task = photoTask;
     setPhotoBusy(true);
     store.photo(editing.id).then((value) => {
@@ -605,8 +623,11 @@ const openPurchase = (purchase) => startEntry('purchase', purchase);
 
 function switchEntry() {
   const sale = $('entry-type').value === 'sale';
+  const art = sale && (editing ? editing.ledger === 'art' : ledgerView === 'art');
   $('sale-title').textContent = editing ? 'Edit sale' : editingPurchase ? 'Edit purchase' : 'Add entry';
-  saleForm.hidden = !sale;
+  $('entry-type-label').hidden = art || Boolean(editing || editingPurchase || $('link-purchase').value);
+  saleForm.hidden = !sale || art;
+  artForm.hidden = !art;
   purchaseForm.hidden = sale;
   announce('sale-message');
 }
@@ -1279,6 +1300,17 @@ function wire() {
       announce('sale-message', error.message, true);
     }
   };
+  artForm.onsubmit = (event) => {
+    event.preventDefault();
+    if (working) return;
+    const values = new FormData(artForm);
+    try {
+      const record = artRecord(Object.fromEntries(values), editing, $('currency-filter').value);
+      void mutate(() => store.save(editing?.id, record), 'Sale saved. If it is not shown, check your current filters.', entry, 'sale-message');
+    } catch (error) {
+      announce('sale-message', error.message, true);
+    }
+  };
   purchaseForm.onsubmit = (event) => {
     event.preventDefault();
     const values = new FormData(purchaseForm);
@@ -1299,6 +1331,9 @@ function wire() {
   $('delete-sale').onclick = () => { $('delete-confirm').hidden = false; $('keep-sale').focus(); };
   $('keep-sale').onclick = () => { $('delete-confirm').hidden = true; $('delete-sale').focus(); };
   $('confirm-delete').onclick = () => mutate(() => store.remove(editing.id), 'Sale deleted.', entry, 'sale-message');
+  $('delete-art').onclick = () => { $('delete-art-confirm').hidden = false; $('keep-art').focus(); };
+  $('keep-art').onclick = () => { $('delete-art-confirm').hidden = true; $('delete-art').focus(); };
+  $('confirm-delete-art').onclick = () => mutate(() => store.remove(editing.id), 'Sale deleted.', entry, 'sale-message');
   $('delete-purchase').onclick = () => { $('delete-purchase-confirm').hidden = false; $('keep-purchase').focus(); };
   $('keep-purchase').onclick = () => { $('delete-purchase-confirm').hidden = true; $('delete-purchase').focus(); };
   $('confirm-delete-purchase').onclick = () => mutate(() => store.removePurchase(editingPurchase.id), 'Purchase deleted.', entry, 'sale-message');

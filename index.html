@@ -259,6 +259,24 @@
             <button id="confirm-delete" class="button danger" type="button">Delete permanently</button>
           </div>
         </form>
+        <form id="art-form" hidden>
+          <label>Item<select name="item"><option value="">Not recorded</option><option>Painting</option><option>Ornament</option></select></label>
+          <label>Description<textarea name="description" rows="2" maxlength="1000"></textarea></label>
+          <label>Size<input name="size" maxlength="120"></label>
+          <label>Customer name<input name="customer" maxlength="120" autocomplete="off"></label>
+          <label>Date<input name="date" type="date" min="1900-01-01" max="9999-12-31"></label>
+          <label>Price<input name="price" inputmode="decimal" maxlength="11" placeholder="0.00"></label>
+          <p id="art-form-info" class="fineprint"></p>
+          <div class="dialog-actions">
+            <button id="delete-art" class="button danger" type="button" hidden>Delete sale</button>
+            <button class="button primary" type="submit">Save sale</button>
+          </div>
+          <div id="delete-art-confirm" class="notice error" hidden>
+            <p>Delete this sale and its photo? This cannot be undone.</p>
+            <button id="keep-art" class="button subtle" type="button">Keep sale</button>
+            <button id="confirm-delete-art" class="button danger" type="button">Delete permanently</button>
+          </div>
+        </form>
         <form id="purchase-form" hidden>
           <label>Item name<input name="name" maxlength="120" required></label>
           <label>Description (optional)<textarea name="description" rows="2" maxlength="1000"></textarea></label>
