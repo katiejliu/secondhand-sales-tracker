@@ -196,7 +196,7 @@ export function filterPurchases(purchases, search = '') {
 
 function matchesSaleSearch(sale, search) {
   return matchesSearch({ ...sale, platform: platformLabel(sale.platform) }, search,
-    ['name', 'description', 'customer', 'platform', 'category', 'notes']);
+    ['name', 'description', 'customer', 'art_item', 'art_size', 'platform', 'category', 'notes']);
 }
 
 export function filterSales(sales, { start, end, platform, category, currency, search = '', ncOnly = false }) {

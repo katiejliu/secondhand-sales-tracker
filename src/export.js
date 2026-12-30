@@ -6,6 +6,7 @@ const yesNo = (value) => (value == null ? null : value ? 'Yes' : 'No');
 const saleColumns = (art) => [
   { header: 'Item', key: 'name', width: 30 },
   { header: 'Description', key: 'description', width: 30 },
+  ...(art ? [{ header: 'Art item type', key: 'art_item', width: 16 }, { header: 'Size', key: 'art_size', width: 16 }] : []),
   { header: 'Platform', key: 'platform', width: 22 },
   { header: 'Category', key: 'category', width: 18 },
   { header: 'Date sold', key: 'sold_on', type: 'date', width: 12 },

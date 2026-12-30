@@ -1,5 +1,5 @@
 const saleFields = ['name', 'description', 'platform', 'category', 'sold_on', 'listing_url', 'sale_year', 'sale_year_end', 'quantity', 'mine', 'sold_in_nc',
-  'currency', 'gross', 'payout', 'needs_review', 'ledger', 'customer', 'notes', 'fees', 'shipping', 'item_cost', 'other', 'photo'];
+  'currency', 'gross', 'payout', 'needs_review', 'ledger', 'customer', 'art_item', 'art_size', 'notes', 'fees', 'shipping', 'item_cost', 'other', 'photo'];
 const purchaseFields = ['name', 'description', 'source', 'category', 'bought_on', 'purchase_year', 'currency', 'cost', 'needs_review'];
 const pick = (row, fields) => Object.fromEntries(fields.filter((key) => row[key] !== undefined).map((key) => [key, row[key]]));
 const keyOf = (row) => row.import_key || `local:${row.id}`;

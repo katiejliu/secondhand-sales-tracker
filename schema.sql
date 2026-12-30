@@ -38,6 +38,8 @@ create table if not exists public.sales (
   needs_review boolean not null default false,
   ledger text not null default 'resale' check (ledger in ('resale', 'art')),
   customer text check (char_length(customer) <= 120),
+  art_item text check (art_item in ('Painting', 'Ornament')),
+  art_size text check (char_length(art_size) <= 120),
   notes text check (char_length(notes) <= 1000),
   fees integer not null default 0 check (fees between 0 and 999999999),
   shipping integer not null default 0 check (shipping between 0 and 999999999),
@@ -65,6 +67,8 @@ create table if not exists public.workbook_archives (
 
 alter table public.sales add column if not exists ledger text not null default 'resale' check (ledger in ('resale', 'art'));
 alter table public.sales add column if not exists customer text check (char_length(customer) <= 120);
+alter table public.sales add column if not exists art_item text check (art_item in ('Painting', 'Ornament'));
+alter table public.sales add column if not exists art_size text check (char_length(art_size) <= 120);
 alter table public.sales add column if not exists notes text check (char_length(notes) <= 1000);
 -- A missing spreadsheet amount is stored as null (unknown), not as zero.
 alter table public.purchases alter column cost drop not null;
@@ -90,9 +94,9 @@ revoke all on public.sales from public, anon, authenticated;
 revoke all on public.purchases from public, anon, authenticated;
 revoke all on public.workbook_archives from public, anon, authenticated;
 grant select, delete on public.sales to authenticated;
-grant insert (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, import_key, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant insert (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, import_key, currency, gross, payout, needs_review, ledger, customer, art_item, art_size, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
-grant update (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, currency, gross, payout, needs_review, ledger, customer, notes, fees, shipping, item_cost, purchase_id, other, photo)
+grant update (name, platform, description, category, sold_on, listing_url, sale_year, sale_year_end, quantity, mine, sold_in_nc, currency, gross, payout, needs_review, ledger, customer, art_item, art_size, notes, fees, shipping, item_cost, purchase_id, other, photo)
   on public.sales to authenticated;
 grant select, delete on public.purchases to authenticated;
 grant insert (name, source, description, category, bought_on, purchase_year, currency, cost, needs_review, import_key) on public.purchases to authenticated;
