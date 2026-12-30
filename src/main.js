@@ -153,7 +153,7 @@ function renderPlatforms(reports, currency) {
     summary.append(name,
       node('span', `${average(row.itemAmount, row.items)}`, 'platform-avg'),
       node('span', `${average(row.clothingAmount, row.clothingItems)}`, 'platform-avg'));
-    const details = drillDown(platform, reports.filter((sale) => sale.platform === platform), currency, 'platform-filter', summary);
+    const details = drillDown(platform, reports.filter((sale) => sale.platform === platform), currency, ledgerView === 'resale' ? 'platform-filter' : null, summary);
     if (row.uncounted) details.title = `${row.uncounted} sale${row.uncounted === 1 ? '' : 's'} without a known quantity or amount are not in the averages.`;
     return details;
   }) : [node('p', 'Platform averages appear here as you log sales.', 'empty')]));
@@ -162,8 +162,9 @@ function renderPlatforms(reports, currency) {
 }
 
 function renderChoices() {
-  const platformNames = sortLabels(sales.map((sale) => sale.platform));
-  const categoryNames = sortLabels(sales.map((sale) => sale.category));
+  const resale = allSales.filter((sale) => (sale.ledger ?? 'resale') === 'resale');
+  const platformNames = sortLabels(resale.map((sale) => sale.platform));
+  const categoryNames = sortLabels(resale.map((sale) => sale.category));
   const displayPlatform = platformLabelsFor(allSales.map((sale) => sale.platform));
   selectOptions($('platform-filter'), [['', 'All platforms'], ...platformNames.map((value) => [value, displayPlatform(value)])]);
   selectOptions($('category-filter'), [['', 'All categories'], ...textOptions(categoryNames)]);
@@ -187,7 +188,9 @@ function showTab(tab) {
   $('purchases-view').hidden = tab !== 'purchases';
   $('nc-filter-label').hidden = ledgerView === 'art';
   $('nc-summary').hidden = ledgerView === 'art';
-  $('export-location-note').hidden = ledgerView === 'art';
+  $('platform-filter-label').hidden = ledgerView === 'art';
+  $('category-filter-label').hidden = ledgerView === 'art';
+  $('art-item-filter-label').hidden = ledgerView !== 'art';
   for (const name of ['sales', 'art', 'purchases']) $(`${name}-tab`).setAttribute('aria-pressed', String(tab === name));
   $('export-ledger').textContent = `Export ${ledgerView === 'art' ? 'Paintings & ornaments' : 'Sales'} to Excel`;
   announce('export-ledger-status');
@@ -234,7 +237,10 @@ function showPage(target, rows, page, setPage, render, empty, buildRow) {
 function describeFilters(filters) {
   const period = $('period').selectedOptions[0].textContent;
   const displayPlatform = platformLabelsFor(allSales.map((sale) => sale.platform));
-  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}, ${filters.currency}${filters.ncOnly ? ', sold from NC only' : ''}${filters.search?.trim() ? `, search: ${filters.search.trim()}` : ''}`;
+  const specific = ledgerView === 'art'
+    ? `item: ${filters.artType === 'unknown' ? 'not recorded' : filters.artType || 'all items'}`
+    : `${filters.platform ? displayPlatform(filters.platform) : 'all platforms'}, ${filters.category || 'all categories'}${filters.ncOnly ? ', sold from NC only' : ''}`;
+  return `${period}${filters.start || filters.end ? ` (${filters.start ?? '…'} to ${filters.end ?? '…'})` : ''}, ${specific}, ${filters.currency}${filters.search?.trim() ? `, search: ${filters.search.trim()}` : ''}`;
 }
 
 async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, scope, only }, filename) {
@@ -254,7 +260,7 @@ async function downloadXlsx({ sales: chosenSales, purchases: chosenPurchases, sc
 
 function currentFilters() {
   const [start, end] = dateRange($('period').value, $('from').value, $('through').value);
-  return { start, end, platform: $('platform-filter').value, category: $('category-filter').value, currency: $('currency-filter').value, search: searches[ledgerView], ncOnly: ledgerView === 'resale' && $('nc-filter').value === 'nc' };
+  return { start, end, platform: ledgerView === 'resale' ? $('platform-filter').value : '', category: ledgerView === 'resale' ? $('category-filter').value : '', currency: $('currency-filter').value, search: searches[ledgerView], ncOnly: ledgerView === 'resale' && $('nc-filter').value === 'nc', artType: ledgerView === 'art' ? $('art-item-filter').value : '' };
 }
 
 function renderSales() {
@@ -319,7 +325,7 @@ function renderSales() {
   const summaries = new Map();
   for (const sale of reports) summaries.set(sale.category, (summaries.get(sale.category) ?? 0) + earnings(sale));
   renderBreakdown('categories', [...summaries].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), currency,
-    'Category earnings appear here as you log sales.', reports, 'category', 'category-filter');
+    'Category earnings appear here as you log sales.', reports, 'category', ledgerView === 'resale' ? 'category-filter' : null);
   renderPlatforms(reports, currency);
 
   shownSales = visible;
@@ -1075,7 +1081,7 @@ function wire() {
   for (const id of ['currency-filter', 'sale-currency', 'purchase-currency', 'import-currency']) {
     selectOptions($(id), id === 'import-currency' ? [['', 'Choose currency'], ...textOptions(currencies)] : textOptions(currencies));
   }
-  for (const id of ['period', 'platform-filter', 'category-filter', 'currency-filter', 'nc-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
+  for (const id of ['period', 'platform-filter', 'category-filter', 'art-item-filter', 'currency-filter', 'nc-filter', 'from', 'through', 'review-only', 'include-unreviewed']) {
     $(id).addEventListener('change', () => { salePage = 0; renderSales(); });
   }
   $('sale-search').addEventListener('input', (event) => {
@@ -1100,9 +1106,13 @@ function wire() {
     $('sale-search').value = searches[ledgerView] = '';
     announce('export-ledger-status');
     $('period').value = 'year';
-    $('platform-filter').value = '';
-    $('category-filter').value = '';
-    if (ledgerView === 'resale') $('nc-filter').value = 'all';
+    if (ledgerView === 'resale') {
+      $('platform-filter').value = '';
+      $('category-filter').value = '';
+      $('nc-filter').value = 'all';
+    } else {
+      $('art-item-filter').value = '';
+    }
     $('currency-filter').value = $('currency-filter').options[0]?.value ?? 'USD';
     $('from').value = '';
     $('through').value = '';

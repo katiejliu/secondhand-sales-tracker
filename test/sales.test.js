@@ -53,6 +53,20 @@ test('NC filter includes only explicitly tagged sales and composes with searches
   assert.deepEqual(filterSalesByLedgerSearch([nonNcArt, ...other], filters, { resale: 'jacket', art: 'painting' }), [nonNcArt]);
 });
 
+test('art item filter includes legacy unknowns only when selected and does not filter sales exports', () => {
+  const painting = { ...row, ledger: 'art', art_item: 'Painting', name: 'Landscape' };
+  const ornament = { ...row, ledger: 'art', art_item: 'Ornament', name: 'Dog' };
+  const unknown = { ...row, ledger: 'art', art_item: null, name: 'Old order' };
+  const legacy = { ...row, ledger: 'art', art_item: null, name: 'Painting' };
+  const sale = { ...row, ledger: 'resale', name: 'Jacket' };
+  const filters = { currency: 'USD', artType: 'Painting' };
+  assert.deepEqual(filterSales([painting, ornament, unknown, legacy], filters), [painting, legacy]);
+  assert.deepEqual(filterSales([painting, ornament, unknown, legacy], { ...filters, artType: 'unknown' }), [unknown]);
+  assert.deepEqual(filterSales([painting, ornament, unknown, legacy], { ...filters, artType: '' }), [painting, ornament, unknown, legacy]);
+  assert.deepEqual(filterSalesByLedgerSearch([painting, ornament, unknown, sale], filters, { resale: '', art: '' }), [painting, sale]);
+  assert.deepEqual(filterSalesByLedgerSearch([painting, sale], { currency: 'USD', platform: 'Other' }, { resale: '', art: '' }), [painting]);
+});
+
 test('category suggestions apply clear item keywords without guessing ambiguous listings', () => {
   assert.equal(suggestCategory('Vintage brown leather loafers'), 'Shoes');
   assert.equal(suggestCategory('Estée Lauder mascara'), 'Makeup');

@@ -199,20 +199,31 @@ function matchesSaleSearch(sale, search) {
     ['name', 'description', 'customer', 'art_item', 'art_size', 'platform', 'category', 'notes']);
 }
 
-export function filterSales(sales, { start, end, platform, category, currency, search = '', ncOnly = false }) {
+export function artItem(row) {
+  if (row?.art_item === 'Painting' || row?.art_item === 'Ornament') return row.art_item;
+  const name = row?.name?.trim().toLowerCase();
+  return name === 'painting' ? 'Painting' : name === 'ornament' ? 'Ornament' : '';
+}
+
+export function filterSales(sales, { start, end, platform, category, currency, search = '', ncOnly = false, artType = '' }) {
   return sales.filter((sale) =>
     ((!start && !end) || (sale.sold_on
       ? (!start || sale.sold_on >= start) && (!end || sale.sold_on <= end)
       : (!start || `${sale.sale_year}-01-01` >= start) && (!end || `${sale.sale_year_end ?? sale.sale_year}-12-31` <= end))) &&
     (!platform || sale.platform === platform) &&
     (!category || sale.category === category) &&
-    sale.currency === currency && (!ncOnly || sale.sold_in_nc === true) && matchesSaleSearch(sale, search));
+    sale.currency === currency && (!ncOnly || sale.sold_in_nc === true) &&
+    (!artType || (artItem(sale) || 'unknown') === artType) && matchesSaleSearch(sale, search));
 }
 
 export function filterSalesByLedgerSearch(sales, filters, searches) {
-  return filterSales(sales, { ...filters, search: '', ncOnly: false })
-    .filter((sale) => (sale.ledger === 'art' || !filters.ncOnly || sale.sold_in_nc === true) &&
-      matchesSaleSearch(sale, searches[sale.ledger ?? 'resale'] ?? ''));
+  return sales.filter((sale) => {
+    const art = sale.ledger === 'art';
+    const ledgerFilters = art
+      ? { ...filters, platform: '', category: '', ncOnly: false }
+      : { ...filters, artType: '' };
+    return filterSales([sale], { ...ledgerFilters, search: searches[art ? 'art' : 'resale'] ?? '' }).length > 0;
+  });
 }
 
 export const trendKey = (sale, byYear = false) => byYear ? `${yearSpan(sale)}-year` : sale.sold_on?.slice(0, 7) ?? `${yearSpan(sale)}-unknown`;

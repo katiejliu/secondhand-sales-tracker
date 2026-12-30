@@ -1,10 +1,5 @@
 import { amountKnown, cents } from './sales.js';
-
-export function artItem(row) {
-  if (row?.art_item === 'Painting' || row?.art_item === 'Ornament') return row.art_item;
-  const name = row?.name?.trim().toLowerCase();
-  return name === 'painting' ? 'Painting' : name === 'ornament' ? 'Ornament' : '';
-}
+export { artItem } from './sales.js';
 
 export function artRecord(values, existing, currency) {
   const item = values.item;
