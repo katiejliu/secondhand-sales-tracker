@@ -190,6 +190,8 @@ function showTab(tab) {
   $('purchases-view').hidden = tab !== 'purchases';
   $('average-metric').hidden = ledgerView === 'art';
   $('sales-metrics').classList.toggle('art-metrics', ledgerView === 'art');
+  $('category-panel').hidden = ledgerView === 'art';
+  $('sales-reports').classList.toggle('art-reports', ledgerView === 'art');
   $('platforms-panel').hidden = ledgerView === 'art';
   $('reuse-panel').hidden = ledgerView === 'art';
   $('nc-filter-label').hidden = ledgerView === 'art';

@@ -83,6 +83,7 @@ textarea { resize: vertical; }
 .nc-summary-details .fineprint { display: inline; font-size: .75rem; overflow-wrap: anywhere; }
 .nc-summary-details .fineprint + .fineprint::before { content: " · "; }
 .reports { display: grid; grid-template-columns: 1.3fr 1fr; gap: .8rem; margin-bottom: 1rem; }
+.reports.art-reports { grid-template-columns: minmax(0, 1fr); }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: .55rem; margin-bottom: 1rem; }
 .panel-heading .eyebrow { margin-bottom: .45rem; }
 .chart-key { display: flex; align-items: center; gap: .3rem; color: var(--muted); font-size: .76rem; flex-shrink: 0; }
